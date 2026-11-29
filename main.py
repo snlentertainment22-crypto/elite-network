@@ -5102,12 +5102,31 @@ class NetworkController:
                 self.last_clock_revision = self.scheduler.clock_revision
                 self._reset_for_clock_jump_locked()
 
+            mini_was_active = self.mini_game.active
             self.mini_game.tick()
+            mini_finished = mini_was_active and not self.mini_game.active
             self._finish_show_if_needed_locked()
 
             base = self.scheduler.get_snapshot()
             raw_program = base.get("program", {})
             raw_kind = raw_program.get("kind", "channel")
+
+            if mini_finished and self.active_event_instance is None:
+                blitz_registration = base.get("lead_in_phase") in (
+                    "join", "mini_game", "teams_ready"
+                )
+                blitz_starting = (
+                    raw_kind in self.SHOW_KINDS
+                    and self._event_instance(raw_program)
+                    not in self.completed_event_instances
+                )
+
+                if not blitz_registration and not blitz_starting:
+                    self.engine.clear_registered_teams()
+                    self.scheduler.record_event(
+                        "MINI COMPLETE -> REGISTRATION RESET"
+                    )
+
 
             if self.active_event_instance is None and raw_kind in self.SHOW_KINDS:
                 instance = self._event_instance(raw_program)

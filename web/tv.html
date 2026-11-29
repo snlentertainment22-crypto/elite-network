@@ -562,6 +562,25 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040a;fon
 .eliteAdSub{font-size:clamp(9px,1.15vw,20px);font-weight:750;color:#b8e7f5;margin-top:.5%;}
 .eliteAdScan{font-size:clamp(9px,1.05vw,18px);font-weight:850;color:#ffd85a;text-align:right;}
 #eliteAdBanner img{height:100%;width:auto;aspect-ratio:1;object-fit:contain;background:white;border-radius:5px;}
+#eliteAdBanner .eliteAdHeadline{
+ color:#7eeaff;
+ font-size:clamp(12px,1.5vw,28px);
+ letter-spacing:.10em;
+}
+#eliteNextBlitzTitle{
+ color:#fff;
+ font-size:clamp(16px,2.4vw,44px);
+ font-weight:900;
+}
+#eliteNextBlitzCountdown{
+ color:#fff;
+ font-size:clamp(24px,4.3vw,76px);
+ font-weight:950;
+ font-variant-numeric:tabular-nums;
+ line-height:1;
+ white-space:nowrap;
+}
+
 #eliteSponsorHouse{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2%;padding:3%;background:radial-gradient(ellipse at top,#1c3855,#07101e 72%);text-align:center;}
 #eliteSponsorHouse .houseKicker{color:#7eeaff;font-size:clamp(15px,2vw,36px);font-weight:900;letter-spacing:.16em;}
 #eliteSponsorHouse .houseTitle{color:#fff;font-size:clamp(26px,4.8vw,84px);font-weight:1000;line-height:1.04;}
@@ -1643,6 +1662,95 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040a;fon
 }
 
 </style>
+
+<style>
+/* ELITE DAILY WORD - PERSISTENT CHANNEL FOOTER */
+#eliteNextBlitzCountdown {
+ font-size:clamp(22px,3.5vw,64px);
+}
+#eliteNextBlitzTitle {
+ font-size:clamp(15px,2.05vw,38px);
+}
+#eliteFooterDailyWord {
+ display:flex;
+ align-items:center;
+ justify-content:flex-end;
+ gap:12px;
+ height:100%;
+ flex-shrink:0;
+ padding-left:2%;
+ border-left:2px solid rgba(99,223,255,.45);
+}
+.eliteFooterWordCopy {
+ display:flex;
+ flex-direction:column;
+ text-align:right;
+ gap:4px;
+}
+.eliteFooterWordCopy strong {
+ color:#ffd85a;
+ font-size:clamp(12px,1.5vw,28px);
+ font-weight:950;
+ white-space:nowrap;
+}
+.eliteFooterWordCopy span {
+ color:#fff;
+ font-size:clamp(9px,.9vw,17px);
+ font-weight:800;
+}
+#eliteAdBanner #eliteFooterDailyWord img {
+ height:95%;
+ width:auto;
+ aspect-ratio:1;
+ object-fit:contain;
+ background:white;
+}
+</style>
+
+
+<style>
+/* ELITE TV - READABLE PUZZLE PROGRESSION */
+#overlay .gibRound,
+#overlay .gibPlay .gibRound,
+#overlay .eliteWarpPlay .gibRound,
+#overlay .networkShell.warpShell .eliteWarpPlay .gibRound {
+ font-size:clamp(26px,2.7vw,44px);
+ font-weight:950;
+ color:#ffd85a;
+ line-height:1.15;
+}
+</style>
+
+
+<style>
+/* ELITE REACTION RUSH - READABLE TV COUNTER */
+#overlay .reactionCounter {
+ font-size:clamp(30px,3.1vw,50px);
+ font-weight:950;
+ line-height:1.15;
+}
+</style>
+
+
+<style>
+/* ELITE BLITZ - CONSISTENT COMING UP BACKGROUNDS */
+
+#eliteInfoPanel[data-mode="coming_up"][data-blitz-kind="sports_blitz"] {
+ background:url('/assets/channel/elite_blitz_sports_stage.webp')
+ center / 100% 100% no-repeat !important;
+}
+
+#eliteInfoPanel[data-mode="coming_up"][data-blitz-kind="elite_blitz"] {
+ background:url('/assets/channel/elite_blitz_regular_stage.webp')
+ center / 100% 100% no-repeat !important;
+}
+
+#eliteInfoPanel[data-mode="coming_up"][data-blitz-kind="after_dark"] {
+ background:url('/assets/channel/elite_blitz_after_dark_stage.webp')
+ center / 100% 100% no-repeat !important;
+}
+</style>
+
 </head>
 <body>
 <div id="viewport">
@@ -1655,7 +1763,22 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040a;fon
       <img src="/join-qr.png" alt="Scan with your phone to join Elite Network">
       <div class="gibQrSub">PLAY ON YOUR PHONE</div>
     </div>
-    <div id="eliteAdBanner" class="hidden"><div class="eliteAdCopy"><div class="eliteAdHeadline">YOUR BUSINESS COULD BE HERE</div><div class="eliteAdSub">Founding sponsor opportunities - Advertise on Elite Network</div></div><div class="eliteAdScan">SCAN FOR<br>ADVERTISING RATES</div><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUgAAAFIAQAAAAAab1qeAAACG0lEQVR4nO2azY7DMAiEZ1Z9/1f+9gA4jvbSVkqLs86hTeyRDIh/bPTk8/MscCM3ciM38l8gH5LkeCf+yW/M2Lno9PshH5JCXnK8WBLGWObYWYajFkg7pGk5f1RSti8//UbIx/wRBu6U5Pi77vSbI7GERSjm8J4fOv0WyNTPUkjLEZUsYnXo6CocdZBnKqKJGF/R6KSiq3D0XaRnH2lhTi8Xn35TpGXLNmHxEZTS7GOzB51rIWHkoOE4rRAonzj9ZkgceVKmTEwxPsumHnR2Rw5/KU0BCEelxORIV+GoAbLyeGNBFpkZlNLoW9C5ANIlO4VpY+av2OP7dK6CzPyzinbSzpXdJufS1+lcCjmMXZJslG0QPJXwDehcAFn9OhQCxdjpMcvcrzv9rkhbFgKMEAaReajY+fwb9aaP/rynLoiH0a/CUQNk5JwZjhAQGpslaBs6F0Ae/SXrlDrVsIPtP19HIolMPZHkKuYdG13o7I8s/1mjTWWMr3JTtb4MRx2QdlWZp5Gmh0ttQmd/ZCTvVCeJbIeQPXodoX4VjhrIc3xEchQmn5ujjF+Fowbx/bgFMsZwuWx2/f4S8nw/hLR8jrs3Q0FX4agFsu6HxOCISJNiGW17f1U/87Eo96lK7CmBrsJRK2TeVhqD+On6TSs6uyNj/pYZqDNPqoR0zzveqd81Dedsavhhma2fTyP/XAP56OkbuZEbuZHrIn8BDKPlo24jCaoAAAAASUVORK5CYII=" alt="Scan for Elite Network advertising packages"></div>
+    <div id="eliteAdBanner" class="hidden">
+      <div class="eliteAdCopy">
+        <div class="eliteAdHeadline">NEXT ELITE BLITZ</div>
+        <div class="eliteAdSub" id="eliteNextBlitzTitle">Schedule loading...</div>
+      </div>
+      <div id="eliteNextBlitzCountdown">--:--:--</div>
+      <div id="eliteFooterDailyWord">
+        <div class="eliteFooterWordCopy">
+          <strong>ELITE DAILY WORD</strong>
+          <span>5 LETTERS - 6 GUESSES</span>
+          <span>SCAN TO PLAY</span>
+        </div>
+        <img src="/daily-word-qr.png" alt="Scan to play Elite Daily Word">
+      </div>
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUgAAAFIAQAAAAAab1qeAAACG0lEQVR4nO2azY7DMAiEZ1Z9/1f+9gA4jvbSVkqLs86hTeyRDIh/bPTk8/MscCM3ciM38l8gH5LkeCf+yW/M2Lno9PshH5JCXnK8WBLGWObYWYajFkg7pGk5f1RSti8//UbIx/wRBu6U5Pi77vSbI7GERSjm8J4fOv0WyNTPUkjLEZUsYnXo6CocdZBnKqKJGF/R6KSiq3D0XaRnH2lhTi8Xn35TpGXLNmHxEZTS7GOzB51rIWHkoOE4rRAonzj9ZkgceVKmTEwxPsumHnR2Rw5/KU0BCEelxORIV+GoAbLyeGNBFpkZlNLoW9C5ANIlO4VpY+av2OP7dK6CzPyzinbSzpXdJufS1+lcCjmMXZJslG0QPJXwDehcAFn9OhQCxdjpMcvcrzv9rkhbFgKMEAaReajY+fwb9aaP/rynLoiH0a/CUQNk5JwZjhAQGpslaBs6F0Ae/SXrlDrVsIPtP19HIolMPZHkKuYdG13o7I8s/1mjTWWMr3JTtb4MRx2QdlWZp5Gmh0ttQmd/ZCTvVCeJbIeQPXodoX4VjhrIc3xEchQmn5ujjF+Fowbx/bgFMsZwuWx2/f4S8nw/hLR8jrs3Q0FX4agFsu6HxOCISJNiGW17f1U/87Eo96lK7CmBrsJRK2TeVhqD+On6TSs6uyNj/pYZqDNPqoR0zzveqd81Dedsavhhma2fTyP/XAP56OkbuZEbuZHrIn8BDKPlo24jCaoAAAAASUVORK5CYII=" style="display:none" alt="Advertising QR">
+    </div>
     <div id="footer" class="debugFooter">Connecting...</div>
   </div>
 </div>
@@ -2178,6 +2301,13 @@ function renderEliteInfoPanel(mode, network){
     </div>
    </div>`;
  }
+ const infoPanel=document.getElementById('eliteInfoPanel');
+ if(!isOffAir){
+  infoPanel.dataset.blitzKind=String(next.kind||'');
+ }else{
+  delete infoPanel.dataset.blitzKind;
+ }
+
  const start=next.start_iso?formatNetworkClock(next.start_iso):'';
  document.getElementById('eliteInfoTitle').textContent=isOffAir
   ? 'PROGRAMMING RETURNS AT 11 AM'
@@ -2190,9 +2320,57 @@ function renderEliteInfoPanel(mode, network){
   : 'SPORTS - ELITE BLITZ - AFTER DARK - MINI-GAMES';
 }
 
-function setEliteAdLane(active){
+let eliteNextBlitzDeadline=null;
+
+function updateEliteBlitzFooter(){
+ const el=document.getElementById('eliteNextBlitzCountdown');
+ if(!el)return;
+
+ if(eliteNextBlitzDeadline===null){
+  el.textContent='--:--:--';
+  return;
+ }
+
+ const total=Math.max(0,Math.ceil(
+  (eliteNextBlitzDeadline-Date.now())/1000
+ ));
+
+ const h=Math.floor(total/3600);
+ const m=Math.floor((total%3600)/60);
+ const sec=total%60;
+
+ el.textContent=[h,m,sec]
+  .map(v=>String(v).padStart(2,'0')).join(':');
+}
+
+setInterval(updateEliteBlitzFooter,1000);
+
+function setEliteAdLane(active,network){
  document.getElementById('stage').classList.toggle('eliteAdLane',active);
  document.getElementById('eliteAdBanner').classList.toggle('hidden',!active);
+
+ if(!active)return;
+
+ const next=network?.next_event||null;
+ const label=document.getElementById('eliteNextBlitzTitle');
+ eliteNextBlitzDeadline=null;
+
+ if(next){
+  label.textContent=next.title||'ELITE BLITZ';
+
+  if(next.seconds_until!=null &&
+     Number.isFinite(Number(next.seconds_until))){
+   eliteNextBlitzDeadline=Date.now()+
+    Math.max(0,Number(next.seconds_until))*1000;
+  }else{
+   const start=Date.parse(next.start_iso||'');
+   if(Number.isFinite(start))eliteNextBlitzDeadline=start;
+  }
+ }else{
+  label.textContent='Schedule loading...';
+ }
+
+ updateEliteBlitzFooter();
 }
 // ELITE MINI JOIN CONTENT ROTATION 20261125
 // Presentation only. Original QR stays mounted, timer and scheduling untouched.
@@ -2234,7 +2412,7 @@ function renderChannel(state){
  const type=n.filler_type||'did_you_know';
  const item=n.content_item||null;
  const overlay=document.getElementById('overlay');
- setEliteAdLane(['did_you_know','promo','live_event','tv_guide'].includes(type)||(type==='sponsor'&&!!item));
+ setEliteAdLane(['did_you_know','promo','live_event','tv_guide'].includes(type)||(type==='sponsor'&&!!item),n);
 
  function showChannelImage(url){
   setBackground(null);
@@ -2387,7 +2565,7 @@ function renderChannel(state){
   }
 
   setBackground(null);
-  overlay.innerHTML=`<div id="eliteSponsorHouse"><div class="houseKicker">ELITE NETWORK - FOUNDING SPONSORS</div><div class="houseTitle">YOUR BUSINESS<br>COULD BE HERE</div><div class="houseSub">Reach customers at participating bars as we grow.</div><img src="${document.querySelector('#eliteAdBanner img').src}" alt="Advertising QR code"><div class="houseScan">SCAN FOR ADVERTISING RATES</div><div class="houseSub">${networkNextLine(n)}</div></div>`;
+  overlay.innerHTML=`<div id="eliteSponsorHouse"><div class="houseKicker">ELITE NETWORK - FOUNDING SPONSORS</div><div class="houseTitle">YOUR BUSINESS<br>COULD BE HERE</div><div class="houseSub">Reach customers at participating bars as we grow.</div><img src="${document.querySelector('#eliteAdBanner img[alt="Advertising QR"]').src}" alt="Advertising QR code"><div class="houseScan">SCAN FOR ADVERTISING RATES</div><div class="houseSub">${networkNextLine(n)}</div></div>`;
 
   return;
  }
@@ -2526,7 +2704,7 @@ function renderNetworkProgram(state){
  const kind=p.kind||'channel';
 
  if(n.game_active)return false;
- if((n.lead_in_phase==='join'||n.lead_in_phase==='teams_ready') && Number((n.lead_in_next_event||n.next_event||{}).seconds_until||0)<=300){
+ if(n.lead_in_phase==='join'||n.lead_in_phase==='teams_ready'){
   const upcoming=n.lead_in_next_event||n.next_event||{};
   setBackground(null);
   const overlay=document.getElementById('overlay');
@@ -2568,87 +2746,6 @@ function renderNetworkProgram(state){
   document.getElementById('eliteMiniJoinTeams').textContent=
    `${teams} TEAM${teams===1?'':'S'} REGISTERED`;
    updateEliteMiniJoinRotation(panel,n,upcoming);
-  return true;
- }
-
-  if(n.lead_in_phase==='join'||n.lead_in_phase==='teams_ready'){
-  const nx=n.lead_in_next_event||n.next_event||{};
-  const klass=
-   nx.kind==='sports_blitz'?'sports':
-   nx.kind==='after_dark'?'afterdark':'';
-
-  setBackground(null);
-  const overlay=document.getElementById('overlay');
-  const eventKey=String(nx.id||nx.start_iso||nx.title||'blitz');
-  let panel=document.getElementById('eliteStableBlitzJoin');
-  // Only recreate the QR when the event changes or this screen is first shown.
-  // Normal 1-second countdown/team changes update text in place instead.
-  if(!panel||panel.dataset.eventKey!==eventKey||panel.dataset.variant!==klass){
-   overlay.innerHTML=`
-    <div class="networkShell ${klass}" id="eliteStableBlitzJoin">
-     <div style="display:flex;align-items:center;justify-content:center;gap:60px;width:90%;margin:auto">
-      <div style="text-align:center">
-       <div class="networkKicker">ELITE NETWORK</div>
-       <div class="networkTitle" id="eliteBlitzJoinHeading"></div>
-       <div class="networkSub" id="eliteBlitzJoinEvent"></div>
-       <div class="comingTime" id="eliteBlitzJoinCountdown"></div>
-       <div class="networkSub" id="eliteBlitzJoinTeams"></div>
-       <div class="networkNext">Scan the QR code with your phone</div>
-      </div>
-      <div style="background:white;padding:18px;border-radius:18px">
-       <img src="/join-qr.png" style="width:300px;height:300px;display:block" alt="Join Elite Trivia">
-      </div>
-     </div>
-    </div>`;
-   panel=document.getElementById('eliteStableBlitzJoin');
-   panel.dataset.eventKey=eventKey;
-   panel.dataset.variant=klass;
-  }
-  document.getElementById('eliteBlitzJoinHeading').textContent=
-   n.lead_in_phase==='teams_ready'?'TEAMS READY':'JOIN THE GAME';
-  document.getElementById('eliteBlitzJoinEvent').textContent=nx.title||'ELITE BLITZ';
-  document.getElementById('eliteBlitzJoinCountdown').textContent=formatCountdown(nx.seconds_until||0);
-  const teams=Number(state.team_count||0);
-  document.getElementById('eliteBlitzJoinTeams').textContent=
-   `${teams} TEAM${teams===1?'':'S'} REGISTERED`;
-  return true;
- }
- if(n.lead_in_phase==='teams_ready'){
-  const nx=n.lead_in_next_event||n.next_event||{};
-  const klass=
-   nx.kind==='sports_blitz'?'sports':
-   nx.kind==='after_dark'?'afterdark':'';
-
-  document.getElementById('screen').style.backgroundImage='none';
-
-  document.getElementById('overlay').innerHTML=`
-   <div class="networkShell ${klass}">
-    <div>
-     <div class="networkKicker">ELITE NETWORK</div>
-
-     <div class="networkTitle">
-      TEAMS READY
-     </div>
-
-     <div class="networkSub">
-      ${esc(nx.title||'ELITE BLITZ')}
-     </div>
-
-     <div class="comingTime">
-      ${formatCountdown(nx.seconds_until||0)}
-     </div>
-
-     <div class="networkSub">
-      ${state.team_count||0} TEAM${state.team_count===1?'':'S'} REGISTERED
-     </div>
-
-     <div class="networkNext">
-      Final join window  -  Game starts automatically
-     </div>
-    </div>
-   </div>
-  `;
-
   return true;
  }
 

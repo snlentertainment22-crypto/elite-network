@@ -93,6 +93,67 @@ body[data-elite-mini="warp"] .phoneWarp{
  box-shadow:0 0 24px rgba(141,76,255,.24);
 }
 </style>
+
+<style>
+/* ELITE MOBILE - COMPACT ACTIVE MINI-GAME LAYOUT */
+
+body[data-elite-mini-active] .wrap > .brand,
+
+body[data-elite-mini-active] #gameCard > #category,
+body[data-elite-mini-active] #gameCard > #mode,
+body[data-elite-mini-active] #gameCard > .timerrow {
+ display:none!important;
+}
+
+body[data-elite-mini-active] .wrap {
+ padding-top:10px;
+}
+
+body[data-elite-mini-active] #content > .big {
+ margin-top:4px;
+}
+
+body[data-elite-mini-active] #gameCard {
+ padding:14px;
+}
+</style>
+
+
+<style>
+.miniTvPrompt {
+ text-align:center;
+ font-size:17px;
+ font-weight:900;
+ color:#ffd85a;
+ margin:12px 0 18px;
+}
+</style>
+
+
+<style>
+/* ELITE MOBILE - MINI-GAME REGISTRATION WAITING SCREEN */
+body[data-elite-mini-waiting] #gameCard > #category,
+body[data-elite-mini-waiting] #gameCard > #mode,
+body[data-elite-mini-waiting] #gameCard > .timerrow {
+ display:none!important;
+}
+.miniWaitingLabel {
+ text-align:center;
+ color:#ffd85a;
+ font-size:18px;
+ font-weight:900;
+ margin-top:24px;
+}
+.miniWaitingTime {
+ text-align:center;
+ color:white;
+ font-size:64px;
+ font-weight:950;
+ font-variant-numeric:tabular-nums;
+ margin:8px 0;
+}
+</style>
+
 </head>
 <body>
 <div id="speedBonusOverlay" class="speedbonus-overlay" aria-live="assertive">
@@ -219,7 +280,17 @@ function clearSavedTeamIdentity(currentServerSessionId=''){
   teamId='';deviceToken='';serverSessionId=nextSessionId;editingTeamName=false;finalDraft='';
   localStorage.removeItem('autoEliteTeamId');localStorage.removeItem('autoEliteDeviceToken');
   if(serverSessionId)localStorage.setItem('autoEliteServerSessionId',serverSessionId);else localStorage.removeItem('autoEliteServerSessionId');
-  if(changed)identityEpoch+=1;
+  if(changed){
+  identityEpoch+=1;
+  gibPuzzleKey='';
+  gibDraft='';
+  gibFeedback='';
+  const content=document.getElementById('content');
+  if(content){
+   content.innerHTML='';
+   delete content.dataset.gibTemplate;
+  }
+ }
 }
 const joinCard=document.getElementById('joinCard'),gameCard=document.getElementById('gameCard'),joinBtn=document.getElementById('joinBtn'),teamNameInput=document.getElementById('teamName'),joinMessage=document.getElementById('joinMessage'),changeTeamBtn=document.getElementById('changeTeamBtn'),cancelTeamEditBtn=document.getElementById('cancelTeamEditBtn'),stillPlayingPrompt=document.getElementById('stillPlayingPrompt'),stillPlayingTitle=document.getElementById('stillPlayingTitle'),stillPlayingCopy=document.getElementById('stillPlayingCopy'),stillPlayingBtn=document.getElementById('stillPlayingBtn');
 if(joinedTeamName)teamNameInput.value=joinedTeamName;
@@ -231,7 +302,7 @@ function showGame(){joinCard.classList.add('hidden');gameCard.classList.remove('
 
 joinBtn.addEventListener('click',async()=>{
   const name=teamNameInput.value.trim();if(!name){joinMessage.textContent='Enter a team name.';return;}
-  joinBtn.disabled=true;joinInProgress=true;
+  joinBtn.disabled=true;joinInProgress=true;let joinSucceeded=false;
   try{
     const endpoint=editingTeamName?'/api/team-name':'/api/join';
     const payload=editingTeamName?{team_id:teamId,team_name:name,device_token:deviceToken,server_session_id:serverSessionId}:{team_name:name,client_id:clientId};
@@ -239,8 +310,8 @@ joinBtn.addEventListener('click',async()=>{
     const data=await res.json();if(!data.ok)throw new Error(data.error||(editingTeamName?'Could not change team name.':'Could not join.'));
     teamId=data.team.id;joinedTeamName=data.team.name;identityEpoch+=1;if(data.team.device_token)deviceToken=data.team.device_token;if(data.server_session_id)serverSessionId=data.server_session_id;
     localStorage.setItem('autoEliteTeamId',teamId);localStorage.setItem('autoEliteTeamName',joinedTeamName);localStorage.setItem('autoEliteDeviceToken',deviceToken);localStorage.setItem('autoEliteServerSessionId',serverSessionId);
-    editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');joinMessage.textContent='';showGame();
-  }catch(e){joinMessage.textContent=e.message;}finally{joinInProgress=false;joinBtn.disabled=false;}
+    editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');joinMessage.textContent='';showGame();joinSucceeded=true;
+  }catch(e){joinMessage.textContent=e.message;}finally{joinInProgress=false;joinBtn.disabled=false;if(joinSucceeded)pollOnce();}
 });
 changeTeamBtn.addEventListener('click',()=>{if(!teamId||!playerCanRename)return;editingTeamName=true;teamNameInput.value=joinedTeamName;joinBtn.textContent='SAVE TEAM NAME';cancelTeamEditBtn.classList.remove('hidden');showJoin('Change the name below. Team number and score will stay the same.');teamNameInput.focus();teamNameInput.select();});
 cancelTeamEditBtn.addEventListener('click',()=>{editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');joinMessage.textContent='';teamNameInput.value=joinedTeamName;showGame();});
@@ -453,7 +524,7 @@ function renderFinalQuestion(state,q,response,message){
   if(existingInput)finalDraft=existingInput.value;
 
   if(!existingInput){
-    content.innerHTML=`<div class="mode" style="font-size:14px">${progress}</div><div class="big">ELITE WAGER</div><div class="question">${esc(q.question)}</div><div class="finalbox"><label for="finalAnswerInput">TYPE YOUR ANSWER</label><input id="finalAnswerInput" maxlength="100" autocomplete="off" autocapitalize="words" placeholder="Type answer here" value="${esc(finalDraft)}"><button class="final-choice" id="saveFinalBtn" onclick="submitFinal('save')">SAVE MY POINTS</button><button class="final-choice allin" id="allInFinalBtn" onclick="submitFinal('all_in')">ALL IN</button></div>`;
+    content.innerHTML=`<div class="mode" style="font-size:14px">${progress}</div><div class="big">ELITE WAGER</div><div class="question">${esc(q.question)}</div><div class="finalbox"><label for="finalAnswerInput" style="text-align:center;line-height:1.4">GOING ALL IN? TYPE YOUR ANSWER BELOW.<br>KEEPING YOUR POINTS? LEAVE IT BLANK.</label><input id="finalAnswerInput" maxlength="100" autocomplete="off" autocapitalize="words" placeholder="Type your final answer here..." value="${esc(finalDraft)}"><button class="final-choice" id="saveFinalBtn" onclick="submitFinal('save')">SAVE MY POINTS<br><small style="display:block;font-size:14px;margin-top:5px">Skip the question and keep your score</small></button><button class="final-choice allin" id="allInFinalBtn" onclick="submitFinal('all_in')">ALL IN<br><small style="display:block;font-size:14px;margin-top:5px">Submit your answer and risk your points</small></button></div>`;
     const input=document.getElementById('finalAnswerInput');
     if(input)input.addEventListener('input',()=>{finalDraft=input.value;});
   }
@@ -465,11 +536,39 @@ function renderFinalQuestion(state,q,response,message){
   if(allBtn)allBtn.disabled=closed;
 
   message.textContent=state.timer_running
-    ?'Type your answer, then choose SAVE MY POINTS or ALL IN. ALL IN requires an answer.'
+    ?'Type your answer before pressing ALL IN, or leave it blank and select SAVE MY POINTS.'
     :'Final Wager ready. Wait for the host to start the timer.';
 }
 
+function eliteUpcomingPhoneMini(state){
+ const n=state.network||{};
+ const signup=n.standalone_mini_signup;
+ if(n.game_active||n.mini_game?.active||n.lead_in_phase||!signup)return null;
+
+ const seconds=Number(signup.seconds_until);
+ if(signup.seconds_until==null||!Number.isFinite(seconds)||seconds<0||seconds>300)return null;
+
+ const names={
+  brain_warp:'ELITE BRAIN WARP',
+  gibberish:'ELITE GIBBERISH',
+  reaction_rush:'ELITE REACTION RUSH',
+  skee_ball:'ELITE SKEE-BALL'
+ };
+
+ return {
+  title:signup.title||signup.event_title||names[signup.game_type]||'ELITE MINI-GAME',
+  seconds:Math.max(0,Math.ceil(seconds))
+ };
+}
+
 function render(state){
+ const pendingMini=eliteUpcomingPhoneMini(state);
+ if(pendingMini&&state.team){
+  document.body.dataset.eliteMiniWaiting='true';
+ }else{
+  delete document.body.dataset.eliteMiniWaiting;
+ }
+
   if(!state.team){clearSavedTeamIdentity(state.server_session_id||'');joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');showJoin('This phone needs to join the current local game.');return;}
   joinedTeamName=state.team.name;localStorage.setItem('autoEliteTeamName',joinedTeamName);playerCanRename=!!state.player_can_rename;changeTeamBtn.classList.toggle('hidden',!playerCanRename);
   if(!playerCanRename&&editingTeamName){editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');teamNameInput.value=joinedTeamName;}
@@ -496,6 +595,27 @@ function render(state){
   document.getElementById('teamLabel').textContent=`#${state.team.number}  ${state.team.name}${teamActive?'':' • INACTIVE'}`;
   document.getElementById('scoreLabel').textContent=`${state.team.score} pts`;
     const mini=state.network&&state.network.mini_game;
+
+  if(pendingMini){
+    const content=document.getElementById('content');
+    const message=document.getElementById('message');
+    const seconds=pendingMini.seconds;
+    const countdown=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+
+    stillPlayingPrompt.classList.add('hidden');
+    delete content.dataset.gibTemplate;
+
+    content.innerHTML=`
+      <div class="big">${esc(pendingMini.title)}</div>
+      <div class="locked">TEAM REGISTERED</div>
+      <div class="miniWaitingLabel">GAME STARTS IN</div>
+      <div class="miniWaitingTime">${countdown}</div>
+      <div class="question">You're in! Watch the TV.</div>
+    `;
+
+    message.textContent='Keep this screen open. Your mini-game will start automatically.';
+    return;
+  }
 
   if(mini&&mini.active){
 
@@ -740,7 +860,7 @@ function render(state){
       }
       const lamps=[1,2,3].map(i=>{
         const cls=order.indexOf(i)<cue%3?'done':i===light&&phase==='question'?'go':'';
-        return `<div class="reactionLamp ${cls}">${i}</div>`;
+        return `<div class="reactionLamp ${cls}" aria-hidden="true"></div>`;
       }).join('');
       const canTap=phase==='question'&&!miniResponse&&!busy;
       content.innerHTML=`<div class="big" style="margin:14px 0">${phase==='question'?'GO!':'WAIT...'}</div>
@@ -762,6 +882,12 @@ function render(state){
     const gib=gameType==='gibberish'||warp;
     const miniTitle=warp?'ELITE BRAIN WARP':(gib?(mini.mode==='adult'?'GIBBERISH AFTER DARK':'ELITE GIBBERISH'):'ELITE QUICK 3');
     const reveal=phase==='reveal';
+
+    if(gib){
+      document.getElementById('scoreLabel').textContent=
+        `${Number(miniResponse?.total_points||0)} pts`;
+    }
+
 
     document.getElementById('category').textContent=
       warp?'SOLVE THE VISUAL PHRASE':(gib?'SAY IT OUT LOUD':(mq.category||'QUICK 3'));
@@ -817,8 +943,10 @@ function render(state){
         if(field)gibDraft=field.value;
         if(phase==='question'&&!solved){
           content.innerHTML=`
-            <div class="big">${warp?'BRAIN WARP':'GIBBERISH'} • ${mini.question_number||1} OF ${mini.question_count||3}</div>
-            ${warp?phoneBrainWarpBoard(mq.tiles):`<div class="question">${esc(mq.question||'')}</div>`}
+            <div class="big">${warp?'BRAIN WARP':'GIBBERISH'}</div>
+            <div class="miniTvPrompt">LOOK AT THE TV FOR YOUR PUZZLE</div>
+
+
             <input id="gibTypedAnswer" type="text" maxlength="120" autocomplete="off"
               autocapitalize="sentences" spellcheck="false" placeholder="${warp?'Type the hidden phrase':'Type the real phrase'}"
               aria-label="Your typed puzzle answer"
@@ -829,15 +957,14 @@ function render(state){
           `;
           document.getElementById('gibTypedAnswer').value=gibDraft;
         }else if(solved){
-          content.innerHTML=`<div class="big">SOLVED!</div>${warp?phoneBrainWarpBoard(mq.tiles):`<div class="question">${esc(mq.question||'')}</div>`}
+          content.innerHTML=`<div class="big">SOLVED!</div>
             <div class="locked">+${Number(miniResponse.points||0)} POINTS • ${Number(miniResponse.attempts||1)} ATTEMPT(S)</div>`;
         }else{
-          content.innerHTML=`<div class="big">ANSWER REVEAL</div>${warp?phoneBrainWarpBoard(mq.tiles):`<div class="question">${esc(mq.question||'')}</div>`}
+          content.innerHTML=`<div class="big">ANSWER REVEAL</div>
             <div class="correct-answer">${esc(mq.answer_display||'')}</div>`;
         }
         content.dataset.gibTemplate=templateKey;
       }
-      document.getElementById('scoreLabel').textContent=`${Number(miniResponse?.total_points||0)} ${warp?'brain warp':'gibberish'} pts`;
       if(phase==='reveal'){
         message.textContent=solved?`Great job! +${Number(miniResponse.points||0)} points`:'Time! Next puzzle coming.';
       }else if(solved){
@@ -1079,6 +1206,11 @@ function applyEliteMiniPhoneTheme(state){
      `${next.game_type||''} ${next.title||''}`);
    }
   }
+ }
+ if(m.active && theme){
+  document.body.dataset.eliteMiniActive=theme;
+ }else{
+  delete document.body.dataset.eliteMiniActive;
  }
  if(theme)document.body.dataset.eliteMini=theme;
  else delete document.body.dataset.eliteMini;
