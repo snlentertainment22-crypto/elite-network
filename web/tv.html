@@ -1782,8 +1782,17 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040a;fon
     <div id="footer" class="debugFooter">Connecting...</div>
   </div>
 </div>
+<section id="eliteActivation" hidden style="position:fixed;inset:0;z-index:99999;background:#101521;color:#fff;display:none;place-content:center;text-align:center;padding:5vw;font:clamp(16px,2vw,32px)/1.5 system-ui,sans-serif">
+ <div style="color:#e8bd60;font-weight:900;letter-spacing:.12em;font-size:clamp(22px,3vw,48px)">ELITE NETWORK</div>
+ <h1 style="font-size:clamp(24px,4vw,64px);margin:.4em 0">Activate your Elite Box</h1>
+ <p id="eliteActivationMessage" role="status">Checking device authorization...</p>
+ <div id="eliteActivationCode" style="color:#e8bd60;font-size:clamp(28px,6vw,96px);font-weight:900;letter-spacing:.12em"></div>
+ <button id="eliteActivationRequest" hidden style="margin:1em auto;padding:.65em 1.4em;font:inherit;background:#e8bd60;color:#101521;border:0;border-radius:10px;cursor:pointer">Request activation code</button>
+ <p style="opacity:.7;font-size:.7em">Contact your Elite Network administrator for assistance.</p>
+</section>
 <script>
 const PAGE_BUILD='__AUTO_ELITE_BUILD__';
+const ELITE_DEVICE_MODE='__ELITE_TV_DEVICE_MODE__'==='true';
 const standardAssets={
   category:'/assets/slides/category_bg.png',
   question:'/assets/slides/question_bg.png',
@@ -2900,9 +2909,75 @@ async function fetchWithTimeout(url,options={}){
  }
 }
 
-async function sendEliteTvHeartbeat(){
+let eliteDeviceAuthorized=false;
+let eliteActivationBusy=false;
+const activationPanel=document.getElementById('eliteActivation');
+const activationButton=document.getElementById('eliteActivationRequest');
+
+function showEliteActivation(message, code='', canRequest=false){
+ eliteDeviceAuthorized=false;
+ if(activationPanel.hidden){
+  document.querySelectorAll('#viewport video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
+  document.getElementById('overlay').replaceChildren();
+  document.getElementById('screen').style.backgroundImage='none';
+  document.getElementById('viewport').style.visibility='hidden';
+  eliteMiniClock.active=false;
+  LAST_RENDER_KEY='';
+ }
+ activationPanel.hidden=false;
+ activationPanel.style.display='grid';
+ document.getElementById('eliteActivationMessage').textContent=message;
+ document.getElementById('eliteActivationCode').textContent=code;
+ activationButton.hidden=!canRequest;
+}
+
+function hideEliteActivation(){
+ activationPanel.hidden=true;
+ activationPanel.style.display='none';
+ document.getElementById('viewport').style.visibility='';
+}
+
+async function eliteBrowserApi(path){
+ const r=await fetchWithTimeout(path,{method:'POST',cache:'no-store',credentials:'same-origin',
+  headers:{'Content-Type':'application/json'},body:'{}'});
+ const d=await r.json();
+ if(!r.ok||!d.ok)throw Error(d.error||('HTTP '+r.status));
+ return d;
+}
+
+function showEliteActivationStatus(d){
+ if(d.state==='pending'){
+  showEliteActivation('Enter this code in your Network Monitor. Waiting for approval...',d.activation_code);
+ }else if(d.state==='revoked'){
+  showEliteActivation(d.enrollment_open?'Access revoked. Request a new code for administrator approval.':'Access revoked. Contact your administrator.','',!!d.enrollment_open);
+ }else if(d.state==='authorized'){
+  showEliteActivation('Device approved. Connecting to programming...');
+ }else{
+  showEliteActivation(d.enrollment_open?'Request a one-time activation code.':'Enrollment is closed. Contact your administrator.','',!!d.enrollment_open);
+ }
+}
+
+activationButton.addEventListener('click',async()=>{
+ if(eliteActivationBusy)return;
+ eliteActivationBusy=true;
+ activationButton.disabled=true;
  try{
-  await fetchWithTimeout('/api/tv-heartbeat',{
+  const d=await eliteBrowserApi('/api/device/browser/request');
+  showEliteActivationStatus(d);
+ }catch(e){
+  showEliteActivation('Could not request code: '+e.message,'',true);
+ }finally{
+  eliteActivationBusy=false;
+  activationButton.disabled=false;
+ }
+});
+
+if(ELITE_DEVICE_MODE)showEliteActivation('Checking device authorization...');
+
+async function sendEliteTvHeartbeat(){
+ if(ELITE_DEVICE_MODE&&!eliteDeviceAuthorized)return;
+ try{
+  await fetchWithTimeout(ELITE_DEVICE_MODE?'/api/device/heartbeat':'/api/tv-heartbeat',{
    method:'POST',
    headers:{'Content-Type':'application/json'},
    cache:'no-store',
@@ -2996,13 +3071,26 @@ async function poll(){
  let nextMs=5000;
  try{
   const sentPerf=performance.now();
-  const r=await fetchWithTimeout('/api/state',{cache:'no-store'});
+  if(ELITE_DEVICE_MODE&&eliteActivationBusy){setTimeout(poll,3000);return;}
+  const r=await fetchWithTimeout(ELITE_DEVICE_MODE?'/api/tv/state':'/api/state',{cache:'no-store'});
+  if(ELITE_DEVICE_MODE&&r.status===403){
+   if(!eliteActivationBusy)showEliteActivationStatus(await eliteBrowserApi('/api/device/browser/status'));
+   setTimeout(poll,3000);
+   return;
+  }
   if(!r.ok)throw new Error(`HTTP ${r.status}`);
   const d=await r.json();
   const receivedPerf=performance.now();
   if(d.ok){
    if(!ensureCurrentBuild(d.state.app_build,d.state))return;
    nextMs=nextTvPollMs(d.state);
+   if(ELITE_DEVICE_MODE){
+    nextMs=Math.min(nextMs,15000);
+    const first=!eliteDeviceAuthorized;
+    eliteDeviceAuthorized=true;
+    hideEliteActivation();
+    if(first)sendEliteTvHeartbeat();
+   }
    syncEliteMiniClock(d.state,sentPerf,receivedPerf);
    const key=renderKey(d.state);
    if(key!==LAST_RENDER_KEY){
@@ -3012,7 +3100,8 @@ async function poll(){
    updateEliteMiniTvClock();
   }
  }catch(e){
-  document.getElementById('footer').textContent='Waiting for local Auto Elite server...';
+  if(ELITE_DEVICE_MODE)showEliteActivation('Waiting for a secure connection to Elite Network...');
+  else document.getElementById('footer').textContent='Waiting for local Auto Elite server...';
  }
  setTimeout(poll,nextMs);
 }

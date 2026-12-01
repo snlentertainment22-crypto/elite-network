@@ -12,6 +12,8 @@ import time
 import io
 import qrcode
 import daily_word
+from elite_device_registry import EliteDeviceRegistry
+from elite_device_alerts import configure_device_alerts
 if os.environ.get("ELITE_HEADLESS") == "1":
     tk = None
     messagebox = None
@@ -23,6 +25,7 @@ else:
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from http import HTTPStatus
+from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -5393,6 +5396,19 @@ class EliteHeartbeatMonitor:
 
 HEARTBEAT = EliteHeartbeatMonitor(HEARTBEAT_CONFIG_FILE)
 
+# ELITE_SECURE_DEVICE_REGISTRY
+# Explicit opt-in storage path; no production enforcement yet.
+_device_registry_path = os.environ.get(
+    "ELITE_DEVICE_REGISTRY_PATH", ""
+).strip()
+
+DEVICE_REGISTRY = (
+    EliteDeviceRegistry(_device_registry_path)
+    if _device_registry_path else None
+)
+
+DEVICE_ALERTS = configure_device_alerts(DEVICE_REGISTRY)
+
 GAME_DATA = load_game_data()
 ENGINE = GameEngine(GAME_DATA)
 NETWORK = NetworkScheduler(NETWORK_SCHEDULE_FILE)
@@ -5405,6 +5421,189 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
     # ELITE_GLOBAL_MINI_OVERRIDE_20261120
     # Global control of the CURRENT server. Scoped command contract is ready for
     # a future venue ID, but ONLY target.kind='all' is implemented today.
+    # ELITE_TV_ACCESS_AUTHORIZATION
+    def _elite_device_mode(self):
+        return os.environ.get("ELITE_TV_DEVICE_MODE") == "1"
+
+    def _elite_same_origin(self):
+        origin = urlparse(self.headers.get("Origin", ""))
+        host = self.headers.get("Host", "").lower()
+        if origin.netloc.lower() != host or not host or origin.path or origin.query or origin.fragment:
+            return False
+        return (origin.scheme == "https" or
+                (origin.scheme == "http" and origin.hostname in ("localhost", "127.0.0.1", "::1")
+                 and not os.environ.get("RENDER")))
+
+    def _elite_browser_credential(self):
+        if not self._elite_device_mode():
+            return ""
+        if self.command != "GET" and not self._elite_same_origin():
+            return ""
+        try:
+            cookies = SimpleCookie(self.headers.get("Cookie", ""))
+            token = cookies.get("__Host-elite_box")
+            value = token.value if token else ""
+        except (CookieError, ValueError):
+            return ""
+        return value if re.fullmatch(r"[A-Za-z0-9_-]{43}", value) else ""
+
+    def _elite_device_credential(self):
+        supplied = self.headers.get("Authorization", "")
+        if supplied:
+            return supplied[7:] if supplied.startswith("Bearer ") else ""
+        return self._elite_browser_credential()
+
+    def _elite_tv_access(self):
+        # Permanent Elite Box authorization.
+        # Future: validate event-scoped guest sessions separately.
+        if DEVICE_REGISTRY is None:
+            return None
+
+        credential = self._elite_device_credential()
+
+        if not 40 <= len(credential) <= 64:
+            return None
+
+        device = DEVICE_REGISTRY.authenticate(credential)
+
+        if device is None:
+            return None
+
+        return {
+            "access_type": "registered_device",
+            "device": device
+        }
+
+    # ELITE_PUBLIC_NETWORK_STATE_V1: explicit mobile-safe projection.
+    @staticmethod
+    def _elite_player_network_state(network):
+        def fields(source, names):
+            return {key: source[key] for key in names.split() if key in source} if isinstance(source, dict) else {}
+
+        result = fields(network, "network_on_air game_active lead_in_phase show_title show_profile timezone now_iso now_display")
+        for key in ("next_event", "standalone_mini_signup", "lead_in_next_event"):
+            value = network.get(key)
+            result[key] = fields(value, "title event_title kind game_type start_iso seconds_until") if isinstance(value, dict) else None
+        source = network.get("mini_game") or {}
+        mini = fields(source, "active game_type title mode phase seconds_remaining timer_server_now_ms timer_deadline_ms question_index question_number question_count reaction_round reaction_round_count reaction_light reaction_round_order reaction_lights_per_round balls_per_team ball_number balls_remaining team_count current_team_index")
+        kind = mini.get("game_type")
+        phase = mini.get("phase")
+        question = source.get("question")
+        if isinstance(question, dict):
+            if kind in ("brain_warp", "gibberish"):
+                # Both phones tell players to look at the TV; no clue data needed.
+                mini["question"] = fields(question, "answer_display") if phase in ("reveal", "outro") else {}
+            elif kind == "quick_3":
+                mini["question"] = fields(question, "category question choices" + (" correct_index answer_display" if phase in ("reveal", "outro") else ""))
+            else:
+                mini["question"] = {}
+        else:
+            mini["question"] = None
+        if kind == "reaction_rush" and phase in ("reveal", "outro"):
+            mini["leaderboard"] = [fields(row, "team_id name reaction_seconds successful_taps missed_taps rank") for row in source.get("leaderboard", [])]
+        if kind == "skee_ball":
+            team = source.get("current_team")
+            mini["current_team"] = fields(team, "id team_id number name") if isinstance(team, dict) else None
+        result["mini_game"] = mini
+        return result
+
+    # ELITE_ANSWER_PRIVACY_V1: return only receipt fields until reveal.
+    @staticmethod
+    def _elite_locked_answer_receipt(response):
+        if response is None:
+            return None
+        return {key: response[key] for key in (
+            "team_id", "choice_index", "question_index", "decision",
+            "answer_text", "response_ms"
+        ) if key in response}
+
+    # ELITE_ADMIN_SESSION_V1: short-lived, server-side Monitor sessions.
+    _admin_sessions_lock = threading.Lock()
+    _admin_sessions = {}
+    _admin_login_attempts = []
+    _admin_session_seconds = 28800
+    _admin_cookie = "__Host-elite_admin"
+    _admin_session_paths = frozenset((
+        "/api/admin/monitor-state", "/api/admin/devices", "/api/admin/devices/approve",
+        "/api/admin/mini-override/status", "/api/admin/mini-override", "/api/monitor",
+        "/api/admin/devices/assign", "/api/admin/devices/revoke", "/api/admin/devices/reactivate", "/api/admin/venues/rename"
+    ))
+
+    def _elite_admin_session_key(self):
+        try:
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get(self._admin_cookie)
+            value = cookie.value if cookie else ""
+        except (CookieError, ValueError):
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9_-]{43}", value):
+            return None
+        return hashlib.sha256(value.encode()).hexdigest()
+
+    def _elite_admin_session_valid(self):
+        token = os.environ.get("ELITE_REMOTE_ADMIN_TOKEN", "")
+        if not self._elite_device_mode() or os.environ.get("ELITE_REMOTE_OVERRIDE_ENABLED") != "1" or len(token) < 32:
+            return False
+        if self.command != "GET" and not self._elite_same_origin():
+            return False
+        if self.headers.get("Origin") and not self._elite_same_origin():
+            return False
+        key = self._elite_admin_session_key()
+        if key is None:
+            return False
+        with self._admin_sessions_lock:
+            record = self._admin_sessions.get(key)
+            if record is None:
+                return False
+            if record[0] <= time.monotonic() or not secrets.compare_digest(record[1], hashlib.sha256(token.encode()).hexdigest()):
+                self._admin_sessions.pop(key, None)
+                return False
+            return True
+
+    def _elite_admin_cookie_response(self, value, max_age):
+        data = b'{"ok":true}'
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Set-Cookie", self._admin_cookie + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + str(max_age))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _elite_admin_session_action(self, path):
+        if not self._elite_device_mode() or not self._elite_same_origin():
+            return self._send_json({"ok": False, "error": "Unauthorized"}, HTTPStatus.FORBIDDEN)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        if length != 0:
+            return self._send_json({"ok": False, "error": "Unexpected request body"}, HTTPStatus.BAD_REQUEST)
+        key = self._elite_admin_session_key()
+        if path.endswith("/logout"):
+            with self._admin_sessions_lock:
+                self._admin_sessions.pop(key, None)
+            return self._elite_admin_cookie_response("", 0)
+        now = time.monotonic()
+        with self._admin_sessions_lock:
+            self._admin_login_attempts[:] = [t for t in self._admin_login_attempts if now - t < 60]
+            if len(self._admin_login_attempts) >= 20:
+                return self._send_json({"ok": False, "error": "Try again in a minute"}, HTTPStatus.TOO_MANY_REQUESTS)
+            self._admin_login_attempts.append(now)
+        # Login requires the original bearer, never an existing cookie.
+        if not self.headers.get("Authorization") or not self._elite_remote_authorized():
+            return self._send_json({"ok": False, "error": "Unauthorized"}, HTTPStatus.FORBIDDEN)
+        token = os.environ["ELITE_REMOTE_ADMIN_TOKEN"]
+        value = secrets.token_urlsafe(32)
+        with self._admin_sessions_lock:
+            for k, record in list(self._admin_sessions.items()):
+                if record[0] <= now:
+                    self._admin_sessions.pop(k, None)
+            self._admin_sessions.pop(key, None)
+            if len(self._admin_sessions) >= 64:
+                self._admin_sessions.pop(min(self._admin_sessions, key=lambda k: self._admin_sessions[k][0]))
+            self._admin_sessions[hashlib.sha256(value.encode()).hexdigest()] = (now + self._admin_session_seconds, hashlib.sha256(token.encode()).hexdigest())
+        return self._elite_admin_cookie_response(value, self._admin_session_seconds)
+
     def _elite_remote_authorized(self):
         if os.environ.get("ELITE_REMOTE_OVERRIDE_ENABLED") != "1":
             return False
@@ -5412,6 +5611,8 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
         if len(token) < 32:
             return False
         supplied = self.headers.get("Authorization", "")
+        if not supplied:
+            return urlparse(self.path).path in self._admin_session_paths and self._elite_admin_session_valid()
         if not supplied.startswith("Bearer "):
             return False
         # Browser origin should be the Monitor's own site. curl/CLI may omit it;
@@ -5425,7 +5626,7 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
                 return False
             if os.environ.get("RENDER") and parsed_origin.scheme != "https":
                 return False
-        return secrets.compare_digest(supplied[7:], token)
+        return secrets.compare_digest(supplied[7:].encode(), token.encode())
 
     def _elite_remote_gate_locked(self, game_type="reaction_rush"):
         # Caller holds NETWORK_CONTROL.lock for both status and launch.
@@ -5578,7 +5779,10 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
         # Keep the TV HTML file untouched on disk, but layer the Network Shell 1C
         # channel artwork into the page when it is served. This lets the host
         # replace only main.py while still using the new shared channel assets.
+        if path.name.lower() == "network_monitor.html":
+            text = text.replace("__ELITE_MONITOR_DEVICE_MODE__", "true" if self._elite_device_mode() else "false")
         if path.name.lower() == "tv.html":
+            text = text.replace("__ELITE_TV_DEVICE_MODE__", "true" if self._elite_device_mode() else "false")
             old_render_channel = """function renderChannel(state){const n=state.network||{};const type=n.filler_type||'did_you_know';if(type==='did_you_know')setBackground('/assets/slides/did_you_know_bg.png');else document.getElementById('screen').style.backgroundImage='none';let body='';\n if(type==='did_you_know'){body=`<div class=\"channelCard\"><div class=\"label\">DID YOU KNOW?</div><div class=\"main\">${esc(n.did_you_know||'Elite facts are loading.')}</div><div class=\"small\">${networkNextLine(n)}</div></div>`;}\n else if(type==='sponsor'){body=`<div class=\"channelCard\"><div class=\"label\">ELITE NETWORK SPONSOR</div><div class=\"main\">YOUR BUSINESS COULD BE HERE</div><div class=\"small\">Local  -  Regional  -  Network-wide sponsor rotations<br>${networkNextLine(n)}</div></div>`;}\n else if(type==='tv_guide'){body=`<div class=\"channelCard\"><div class=\"label\">TODAY ON ELITE</div>${guideMarkup(n)}<div class=\"small\">Sports  -  Elite Blitz  -  After Dark  -  Mini-Games</div></div>`;}\n else {const nx=n.next_event||{};body=`<div class=\"channelCard\"><div class=\"label\">COMING UP ON ELITE</div><div class=\"main\">${esc(nx.title||'ELITE CHANNEL')}</div>${nx.seconds_until!=null?`<div class=\"comingTime\">${formatCountdown(nx.seconds_until)}</div>`:''}<div class=\"small\">${nx.start_iso?`Starts at ${formatNetworkClock(nx.start_iso)}`:'More Elite programming coming up.'}</div></div>`;}\n document.getElementById('overlay').innerHTML=`<div class=\"networkShell\"><div class=\"channelClock\">${esc(n.now_display||'')}</div>${body}</div>`;\n}"""
             new_render_channel = """function renderChannel(state){
 const n=state.network||{};
@@ -5712,6 +5916,41 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/api/admin/session/status":
+            return self._send_json({"ok": True, "authenticated": self._elite_admin_session_valid()})
+        # Read-only Monitor view, deliberately separate from the public player API.
+        if path == "/api/admin/monitor-state":
+            if not self._elite_remote_authorized():
+                return self._send_json({"ok": False, "error": "Unauthorized"}, HTTPStatus.FORBIDDEN)
+            network = NETWORK_CONTROL.get_snapshot()
+            allowed = ("network_on_air", "simulated", "timezone", "now_iso", "now_display", "game_active", "show_title", "filler_type", "lead_in_phase", "event_log", "today_guide", "next_event", "standalone_mini_signup", "program")
+            result = {key: network[key] for key in allowed if key in network}
+            mini = network.get("mini_game") or {}
+            result["mini_game"] = {key: mini[key] for key in ("active", "game_type", "title", "phase") if key in mini}
+            return self._send_json({"ok": True, "state": {"network": result}})
+
+        # Authenticated, read-only device registry API.
+        if path == "/api/admin/devices":
+            if not self._elite_remote_authorized():
+                return self._send_json(
+                    {"ok": False, "error": "Unauthorized"},
+                    HTTPStatus.FORBIDDEN
+                )
+
+            if DEVICE_REGISTRY is None:
+                return self._send_json(
+                    {"ok": False, "error": "Device registry not configured"},
+                    HTTPStatus.SERVICE_UNAVAILABLE
+                )
+
+            return self._send_json({
+                "ok": True,
+                "venues": DEVICE_REGISTRY.list_venues(),
+                "devices": (DEVICE_ALERTS.public_devices() if DEVICE_ALERTS else [
+                    dict(d, alert_state="disabled") for d in DEVICE_REGISTRY.list_devices()
+                ])
+            })
+
         # Allow only the authenticated remote override status API on headless Render.
         # All Game Builder and other administration routes stay blocked.
         if os.environ.get("ELITE_HEADLESS") == "1" and (path in ("/game-builder", "/admin/game-builder") or (path.startswith("/api/admin/") and path != "/api/admin/mini-override/status")):
@@ -5767,6 +6006,8 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
         if path.startswith(
             "/channel-content/"
         ):
+            if self._elite_device_mode() and self._elite_tv_access() is None:
+                return self._send_json({"ok": False, "error": "TV access not authorized"}, HTTPStatus.FORBIDDEN)
 
             parts = (
                 path.strip("/")
@@ -5934,7 +6175,7 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 media_file,
                 content_type,
                 query.get("v", [""])[0],
-                disable_cache=(kind == "funny_clip"),
+                disable_cache=(self._elite_device_mode() or kind == "funny_clip"),
             )
 
 
@@ -6022,7 +6263,19 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                     HTTPStatus.INTERNAL_SERVER_ERROR,
                 )
 
-        if path == "/api/state":
+        if path in ("/api/state", "/api/tv/state"):
+            if path == "/api/tv/state":
+                access = self._elite_tv_access()
+
+                if access is None:
+                    return self._send_json(
+                        {"ok": False, "error": "TV access not authorized"},
+                        HTTPStatus.FORBIDDEN
+                    )
+
+                # TV authorization is separate from player identity.
+                query = {}
+
             team_id = query.get(
                 "team_id",
                 [None],
@@ -6048,16 +6301,25 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 server_session_id,
             )
 
-            state["network"] = network_state
+            secure_player = path == "/api/state" and self._elite_device_mode()
+            if secure_player:
+                state["network"] = self._elite_player_network_state(network_state)
+                if state["screen"] not in ("reveal", "sociable", "speed_bonus", "scores", "round_complete", "game_complete"):
+                    state["team_response"] = self._elite_locked_answer_receipt(state.get("team_response"))
+                if state["screen"] in ("pregame", "rules", "category", "wager"):
+                    # Do not let players preview the question before wagering.
+                    state["question"]["question"] = ""
+                    state["question"]["choices"] = []
+            else:
+                state["network"] = network_state
 
             if state.get("team"):
-                state["mini_team_response"] = (
-                    NETWORK_CONTROL
-                    .mini_game
-                    .get_team_response(
-                        team_id
-                    )
-                )
+                mini = NETWORK_CONTROL.mini_game
+                with mini.lock:
+                    response = mini.get_team_response(team_id)
+                    if secure_player and mini.game_type == "quick_3" and mini.phase not in ("reveal", "outro"):
+                        response = self._elite_locked_answer_receipt(response)
+                    state["mini_team_response"] = response
             else:
                 state["mini_team_response"] = None
 
@@ -6156,10 +6418,14 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 gate = self._elite_remote_gate_locked(game_type)
             return self._send_json({"ok": True, **gate})
         if path == "/api/monitor":
+            if self._elite_device_mode() and not self._elite_remote_authorized():
+                return self._send_json({"ok": False, "error": "Unauthorized"}, HTTPStatus.FORBIDDEN)
             return self._send_json({"ok": True, "heartbeat": HEARTBEAT.snapshot()})
         if path.startswith("/assets/"):
             rel = path[len("/assets/"):].lstrip("/")
             asset_root = (BASE_DIR / "assets").resolve()
+            channel_root = (asset_root / "channel").resolve()
+            device_mode = self._elite_device_mode()
 
             # Normal location first. A few fallback aliases make the theme test
             # tolerant of either assets/slides/... or assets/... placement while
@@ -6176,9 +6442,16 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 candidate = (asset_root / rel_candidate).resolve()
                 if not (asset_root in candidate.parents or candidate == asset_root):
                     continue
+                # Check the resolved path so aliases and parent traversal cannot bypass authorization.
+                protected = device_mode and (
+                    candidate == channel_root or channel_root in candidate.parents
+                    or rel_candidate.replace("\\", "/").split("/")[0].lower() == "channel"
+                )
+                if protected and self._elite_tv_access() is None:
+                    return self._send_json({"ok": False, "error": "TV access not authorized"}, HTTPStatus.FORBIDDEN)
                 if candidate.is_file():
                     content_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
-                    return self._send_cached_media_file(candidate, content_type, query.get("v", [""])[0], allow_build_version=True)
+                    return self._send_cached_media_file(candidate, content_type, query.get("v", [""])[0], allow_build_version=True, disable_cache=protected)
 
             return self._send_json({"ok": False, "error": "Asset not found"}, HTTPStatus.NOT_FOUND)
 
@@ -6192,9 +6465,278 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
         except Exception:
             raise ValueError("Invalid JSON request.")
 
+    # ELITE_DEVICE_ACTIVATION_API
+    _activation_lock = threading.Lock()
+    _activation_requests = []
+
+    def _elite_activation_reject(self, payload, status):
+        # Windows may reset a TCP connection if it closes with unread POST data.
+        # Drain only small, bounded bodies on early rejection; never process them.
+        self.close_connection = True
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if not self.headers.get("Transfer-Encoding") and 0 < length <= 4096:
+            previous_timeout = self.connection.gettimeout()
+            try:
+                self.connection.settimeout(2.0)
+                self.rfile.read(length)
+            except (OSError, ValueError):
+                pass
+            finally:
+                self.connection.settimeout(previous_timeout)
+        return self._send_json(payload, status)
+
+    def _handle_device_management(self, path):
+        # Assignment and revocation do not require enrollment to be open.
+        if not self._elite_device_mode() or not self._elite_remote_authorized():
+            return self._elite_activation_reject({"ok": False, "error": "Unauthorized"}, HTTPStatus.FORBIDDEN)
+        if self.headers.get("Origin") and not self._elite_same_origin():
+            return self._elite_activation_reject({"ok": False, "error": "Unauthorized"}, HTTPStatus.FORBIDDEN)
+        if DEVICE_REGISTRY is None:
+            return self._elite_activation_reject({"ok": False, "error": "Registry not configured"}, HTTPStatus.SERVICE_UNAVAILABLE)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if self.headers.get("Transfer-Encoding") or not 0 < length <= 4096:
+            return self._elite_activation_reject({"ok": False, "error": "Invalid request size"}, HTTPStatus.BAD_REQUEST)
+        previous_timeout = self.connection.gettimeout()
+        try:
+            self.connection.settimeout(5)
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid request")
+            if path == "/api/admin/venues/rename":
+                if set(payload) != {"venue_id", "venue_name"}:
+                    raise ValueError("Invalid venue fields")
+                if not DEVICE_REGISTRY.rename_venue(payload["venue_id"], payload["venue_name"]):
+                    return self._send_json({"ok": False, "error": "Venue not found"}, HTTPStatus.NOT_FOUND)
+                return self._send_json({"ok": True, "venue_id": payload["venue_id"]})
+            asset = payload.get("asset_id", "")
+            if not isinstance(asset, str) or len(asset) > 32 or not re.fullmatch(r"EN-[0-9]{3,}", asset):
+                raise ValueError("Invalid asset ID")
+            if path.endswith("/reactivate"):
+                if os.environ.get("ELITE_DEVICE_ENROLLMENT_ENABLED") != "1":
+                    return self._send_json({"ok": False, "error": "Enrollment closed"}, HTTPStatus.FORBIDDEN)
+                if set(payload) != {"asset_id", "activation_code", "confirm_asset_id"} or payload.get("confirm_asset_id") != asset:
+                    raise ValueError("Confirm the exact asset ID")
+                changed = DEVICE_REGISTRY.reactivate(asset, payload["activation_code"])
+            elif path.endswith("/assign"):
+                if set(payload) != {"asset_id", "venue_name", "location"}:
+                    raise ValueError("Invalid assignment fields")
+                venue, location = payload["venue_name"], payload["location"]
+                if any(not isinstance(v, str) or len(v) > 120 or any(ord(c) < 32 for c in v) for v in (venue, location)):
+                    raise ValueError("Invalid venue or location")
+                if not venue.strip():
+                    raise ValueError("Venue name required")
+                changed = DEVICE_REGISTRY.assign(asset, venue.strip(), location.strip())
+            else:
+                if set(payload) != {"asset_id", "confirm_asset_id"} or payload.get("confirm_asset_id") != asset:
+                    raise ValueError("Confirm the exact asset ID to revoke")
+                changed = DEVICE_REGISTRY.revoke(asset)
+            if not changed:
+                return self._send_json({"ok": False, "error": "Device not found"}, HTTPStatus.NOT_FOUND)
+            return self._send_json({"ok": True, "asset_id": asset})
+        except (ValueError, UnicodeError, OSError):
+            return self._send_json({"ok": False, "error": "Invalid device management request"}, HTTPStatus.BAD_REQUEST)
+        finally:
+            self.connection.settimeout(previous_timeout)
+
+    def _handle_device_activation(self, path):
+        if path == "/api/admin/devices/approve":
+            if not self._elite_remote_authorized():
+                return self._elite_activation_reject(
+                    {"ok": False, "error": "Unauthorized"},
+                    HTTPStatus.FORBIDDEN
+                )
+
+        if DEVICE_REGISTRY is None:
+            return self._elite_activation_reject(
+                {"ok": False, "error": "Registry not configured"},
+                HTTPStatus.SERVICE_UNAVAILABLE
+            )
+
+        if path in ("/api/device/browser/request", "/api/device/browser/status"):
+            if not self._elite_device_mode() or not self._elite_same_origin():
+                return self._elite_activation_reject({"ok": False, "error": "Browser enrollment unavailable"}, HTTPStatus.FORBIDDEN)
+
+        if path not in (
+            "/api/device/activation/status",
+            "/api/device/browser/status",
+            "/api/device/heartbeat"
+        ):
+            if os.environ.get("ELITE_DEVICE_ENROLLMENT_ENABLED") != "1":
+                return self._elite_activation_reject(
+                    {"ok": False, "error": "Enrollment closed"},
+                    HTTPStatus.FORBIDDEN
+                )
+
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+
+        if not 0 < length <= 4096:
+            return self._send_json(
+                {"ok": False, "error": "Invalid request size"},
+                HTTPStatus.BAD_REQUEST
+            )
+
+        try:
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid request")
+        except (ValueError, UnicodeError):
+            return self._send_json(
+                {"ok": False, "error": "Invalid JSON"},
+                HTTPStatus.BAD_REQUEST
+            )
+
+        try:
+            if path == "/api/device/browser/status":
+                result = DEVICE_REGISTRY.browser_activation_status(self._elite_browser_credential())
+                return self._send_json({"ok": True, **result,
+                    "enrollment_open": os.environ.get("ELITE_DEVICE_ENROLLMENT_ENABLED") == "1"})
+
+            if path in ("/api/device/activation/request", "/api/device/browser/request"):
+                browser = path == "/api/device/browser/request"
+                if browser:
+                    existing = DEVICE_REGISTRY.browser_activation_status(self._elite_browser_credential())
+                    if existing["state"] in ("authorized", "pending"):
+                        return self._send_json({"ok": True, **existing})
+                with self._activation_lock:
+                    now = time.monotonic()
+                    self._activation_requests[:] = [
+                        stamp for stamp in self._activation_requests
+                        if now - stamp < 60
+                    ]
+
+                    if len(self._activation_requests) >= 10:
+                        return self._send_json(
+                            {"ok": False, "error": "Try again later"},
+                            HTTPStatus.TOO_MANY_REQUESTS
+                        )
+
+                    self._activation_requests.append(now)
+
+                result = DEVICE_REGISTRY.request_activation()
+                if browser:
+                    credential = result.pop("device_credential")
+                    data = json.dumps({"ok": True, "state": "pending", **result}).encode("utf-8")
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Set-Cookie", "__Host-elite_box=" + credential +
+                        "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=31536000")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                return self._send_json({"ok": True, **result})
+
+            if path == "/api/admin/devices/approve":
+                limits = {
+                    "activation_code": 10,
+                    "asset_id": 32,
+                    "model": 80,
+                    "venue_name": 120,
+                    "location": 120
+                }
+
+                for key, limit in limits.items():
+                    value = payload.get(key, "")
+                    if not isinstance(value, str) or len(value) > limit:
+                        raise ValueError("Invalid " + key)
+
+                if not payload.get("model", "").strip():
+                    raise ValueError("Model required")
+
+                result = DEVICE_REGISTRY.approve_activation(
+                    payload.get("activation_code", ""),
+                    payload.get("asset_id", ""),
+                    payload.get("model", "").strip(),
+                    payload.get("venue_name", "").strip() or "Unassigned",
+                    payload.get("location", "").strip()
+                )
+
+                return self._send_json({"ok": True, **result})
+
+            if path == "/api/device/heartbeat":
+                credential = self._elite_device_credential()
+
+                if not 40 <= len(credential) <= 64:
+                    return self._send_json(
+                        {"ok": False, "error": "Unauthorized"},
+                        HTTPStatus.FORBIDDEN
+                    )
+
+                device = DEVICE_REGISTRY.authenticate(credential)
+
+                if not device or not DEVICE_REGISTRY.heartbeat(credential):
+                    return self._send_json(
+                        {"ok": False, "error": "Device not authorized"},
+                        HTTPStatus.FORBIDDEN
+                    )
+
+                HEARTBEAT.note_tv_client(
+                    payload={
+                        "client_id": device["asset_id"],
+                        "visibility": "registered",
+                        "path": "/tv"
+                    },
+                    client_ip=(
+                        self.client_address[0]
+                        if self.client_address else ""
+                    )
+                )
+
+                return self._send_json({
+                    "ok": True,
+                    "device": device
+                })
+
+            if path == "/api/device/activation/status":
+                credential = self._elite_device_credential()
+
+                if not 40 <= len(credential) <= 64:
+                    return self._send_json(
+                        {"ok": False, "error": "Unauthorized"},
+                        HTTPStatus.FORBIDDEN
+                    )
+
+                device = DEVICE_REGISTRY.authenticate(credential)
+
+                return self._send_json({
+                    "ok": True,
+                    "authorized": device is not None,
+                    "device": device
+                })
+
+        except ValueError as exc:
+            return self._send_json(
+                {"ok": False, "error": str(exc)},
+                HTTPStatus.BAD_REQUEST
+            )
+
     def do_POST(self):
         parsed = urlparse(self.path)
         try:
+            if parsed.path in ("/api/admin/devices/assign", "/api/admin/devices/revoke", "/api/admin/devices/reactivate", "/api/admin/venues/rename"):
+                return self._handle_device_management(parsed.path)
+            if parsed.path in ("/api/admin/session/login", "/api/admin/session/logout"):
+                return self._elite_admin_session_action(parsed.path)
+            if parsed.path in (
+                "/api/device/activation/request",
+                "/api/device/browser/request",
+                "/api/device/browser/status",
+                "/api/admin/devices/approve",
+                "/api/device/activation/status",
+                "/api/device/heartbeat"
+            ):
+                return self._handle_device_activation(parsed.path)
+
             if parsed.path == "/api/daily-word":
                 if not 0 < int(self.headers.get("Content-Length", "0")) <= 4096:
                     return self._send_json({"ok": False, "error": "Invalid request size"}, HTTPStatus.BAD_REQUEST)
@@ -6382,6 +6924,8 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                                         "scope": {"kind": "all", "id": "all"}})
 
             if parsed.path == "/api/tv-heartbeat":
+                if self._elite_device_mode():
+                    return self._send_json({"ok": False, "error": "Use registered device heartbeat"}, HTTPStatus.FORBIDDEN)
                 HEARTBEAT.note_tv_client(
                     payload=payload,
                     client_ip=(self.client_address[0] if self.client_address else ""),
@@ -6432,6 +6976,8 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 )
 
             if parsed.path == "/api/channel-content-finished":
+                if self._elite_device_mode() and self._elite_tv_access() is None:
+                    return self._send_json({"ok": False, "error": "TV access not authorized"}, HTTPStatus.FORBIDDEN)
 
                 result = (
                     NETWORK
@@ -6565,6 +7111,9 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                         question_index=payload.get("question_index"),
                     )
 
+                if self._elite_device_mode() and "choice_index" in response and "reaction_seconds" not in response:
+                    # Typed puzzles intentionally give immediate feedback; reaction taps give timing.
+                    response = self._elite_locked_answer_receipt(response)
                 return self._send_json(
                     {
                         "ok": True,
@@ -6602,6 +7151,8 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                     server_session_id=payload.get("server_session_id"),
                 )
 
+                if self._elite_device_mode():
+                    response = self._elite_locked_answer_receipt(response)
                 return self._send_json(
                     {
                         "ok": True,
@@ -6617,6 +7168,8 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                     device_token=payload.get("device_token"),
                     server_session_id=payload.get("server_session_id"),
                 )
+                if self._elite_device_mode():
+                    response = self._elite_locked_answer_receipt(response)
                 return self._send_json({"ok": True, "response": response})
 
             self._send_json({"ok": False, "error": "Not found"}, HTTPStatus.NOT_FOUND)
@@ -7289,6 +7842,10 @@ def run_headless():
             daemon=True,
             name="EliteNetworkHeartbeat",
         ).start()
+
+        if DEVICE_ALERTS is not None:
+            threading.Thread(target=DEVICE_ALERTS.worker, daemon=True,
+                             name="EliteDeviceAlerts").start()
 
         print(
             f"Elite Network headless server running on port {PORT}",
