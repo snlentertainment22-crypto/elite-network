@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="referrer" content="no-referrer">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -170,6 +171,11 @@ body[data-elite-mini-waiting] #gameCard > .timerrow {
   <div id="joinCard" class="card">
     <label for="teamName">Team name</label>
     <input id="teamName" maxlength="40" autocomplete="off" placeholder="Enter team name">
+    <div id="eliteAccessFields" class="hidden" style="margin-top:14px">
+      <label for="eliteAccessCode">Game code</label>
+      <input id="eliteAccessCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter 8-character code" aria-describedby="eliteAccessHelp" style="text-transform:uppercase;letter-spacing:.12em">
+      <div id="eliteAccessHelp" style="color:#b9c5d6;font-size:14px;line-height:1.4;margin-top:6px">Scan the TV QR code or enter the current game code.</div>
+    </div>
     <button id="joinBtn">JOIN GAME</button>
     <button id="cancelTeamEditBtn" class="secondary hidden">CANCEL</button>
     <div id="joinMessage" class="message"></div>
@@ -191,6 +197,40 @@ body[data-elite-mini-waiting] #gameCard > .timerrow {
 </div>
 <script>
 const PAGE_BUILD='__AUTO_ELITE_BUILD__';
+// Step 47D: UI and request preparation only. The server will validate in 47E.
+const ELITE_PLAYER_CODE_UI='__ELITE_PLAYER_CODE_UI__'==='true';
+const eliteAccessStorageKey='elitePendingGameAccessV1';
+function normalizeEliteAccessCode(value){
+ const code=typeof value==='string'?value.trim().toUpperCase():'';
+ return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code)?code:'';
+}
+function readEliteAccessLink(){
+ if(!ELITE_PLAYER_CODE_UI)return {code:'',game:''};
+ const u=new URL(location.href), params=u.searchParams;
+ const incoming=params.has('code')||params.has('game');
+ if(incoming){
+  const codes=params.getAll('code'), games=params.getAll('game');
+  const code=codes.length===1?normalizeEliteAccessCode(codes[0]):'';
+  const game=games.length===1&&['blitz','mini'].includes(games[0])?games[0]:'';
+  const result={code:code&&game?code:'',game:code&&game?game:''};
+  try{sessionStorage.removeItem(eliteAccessStorageKey);if(result.code)sessionStorage.setItem(eliteAccessStorageKey,JSON.stringify(result));}catch(_){}
+  params.delete('code');params.delete('game');
+  try{history.replaceState(history.state,'',u.pathname+u.search+u.hash);}catch(_){}
+  return result;
+ }
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(eliteAccessStorageKey)||'null');
+  if(saved&&normalizeEliteAccessCode(saved.code)&&['blitz','mini'].includes(saved.game))return {code:normalizeEliteAccessCode(saved.code),game:saved.game};
+ }catch(_){}
+ return {code:'',game:''};
+}
+let elitePendingAccess=readEliteAccessLink();
+let eliteAccessJoinRequested=!!elitePendingAccess.code;
+function clearElitePendingAccess(){
+ elitePendingAccess={code:'',game:''};
+ try{sessionStorage.removeItem(eliteAccessStorageKey);}catch(_){}
+}
+
 const letters=['A','B','C','D','E','F'];
 let teamId=localStorage.getItem('autoEliteTeamId')||'';
 let joinedTeamName=localStorage.getItem('autoEliteTeamName')||'';
@@ -293,23 +333,45 @@ function clearSavedTeamIdentity(currentServerSessionId=''){
  }
 }
 const joinCard=document.getElementById('joinCard'),gameCard=document.getElementById('gameCard'),joinBtn=document.getElementById('joinBtn'),teamNameInput=document.getElementById('teamName'),joinMessage=document.getElementById('joinMessage'),changeTeamBtn=document.getElementById('changeTeamBtn'),cancelTeamEditBtn=document.getElementById('cancelTeamEditBtn'),stillPlayingPrompt=document.getElementById('stillPlayingPrompt'),stillPlayingTitle=document.getElementById('stillPlayingTitle'),stillPlayingCopy=document.getElementById('stillPlayingCopy'),stillPlayingBtn=document.getElementById('stillPlayingBtn');
+const eliteAccessFields=document.getElementById('eliteAccessFields'),eliteAccessCode=document.getElementById('eliteAccessCode'),eliteAccessHelp=document.getElementById('eliteAccessHelp');
 if(joinedTeamName)teamNameInput.value=joinedTeamName;
+if(elitePendingAccess.code)eliteAccessCode.value=elitePendingAccess.code;
+function updateEliteAccessFields(){
+ eliteAccessFields.classList.toggle('hidden',!ELITE_PLAYER_CODE_UI||editingTeamName);
+ eliteAccessHelp.textContent=elitePendingAccess.code&&normalizeEliteAccessCode(eliteAccessCode.value)===elitePendingAccess.code
+  ?'Game code received from TV. Enter your team name and join.'
+  :'Scan the TV QR code or enter the current game code.';
+}
+eliteAccessCode.addEventListener('input',()=>{
+ // Editing a QR code turns it into manual entry; never send a stale game hint.
+ if(elitePendingAccess.code&&normalizeEliteAccessCode(eliteAccessCode.value)!==elitePendingAccess.code)clearElitePendingAccess();
+ updateEliteAccessFields();
+});
+updateEliteAccessFields();
 function esc(v){return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
 function isFinalWager(q){return !!q&&(q.scoring_type==='final_wager'||q.type==='final_wager');}
 function questionProgress(state,q){return `ROUND ${q.round} • QUESTION ${q.question_number} OF ${state.round_question_count} • GAME Q ${state.question_index+1}/${state.question_count}`;}
-function showJoin(msg=''){joinCard.classList.remove('hidden');gameCard.classList.add('hidden');joinMessage.textContent=msg;}
+function showJoin(msg=null){joinCard.classList.remove('hidden');gameCard.classList.add('hidden');if(msg!==null)joinMessage.textContent=msg;updateEliteAccessFields();}
 function showGame(){joinCard.classList.add('hidden');gameCard.classList.remove('hidden');}
 
 joinBtn.addEventListener('click',async()=>{
   const name=teamNameInput.value.trim();if(!name){joinMessage.textContent='Enter a team name.';return;}
+  const accessCode=ELITE_PLAYER_CODE_UI&&!editingTeamName?normalizeEliteAccessCode(eliteAccessCode.value):'';
+  if(ELITE_PLAYER_CODE_UI&&!editingTeamName&&!accessCode){joinMessage.textContent='Enter the 8-character game code shown on the TV, or scan its QR code.';eliteAccessCode.focus();return;}
   joinBtn.disabled=true;joinInProgress=true;let joinSucceeded=false;
   try{
     const endpoint=editingTeamName?'/api/team-name':'/api/join';
     const payload=editingTeamName?{team_id:teamId,team_name:name,device_token:deviceToken,server_session_id:serverSessionId}:{team_name:name,client_id:clientId};
+    if(ELITE_PLAYER_CODE_UI&&!editingTeamName){
+     payload.access_code=accessCode;
+     if(elitePendingAccess.code===accessCode&&elitePendingAccess.game)payload.access_game=elitePendingAccess.game;
+     if(teamId&&deviceToken&&serverSessionId){payload.team_id=teamId;payload.device_token=deviceToken;payload.server_session_id=serverSessionId;}
+    }
     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});
     const data=await res.json();if(!data.ok)throw new Error(data.error||(editingTeamName?'Could not change team name.':'Could not join.'));
     teamId=data.team.id;joinedTeamName=data.team.name;identityEpoch+=1;if(data.team.device_token)deviceToken=data.team.device_token;if(data.server_session_id)serverSessionId=data.server_session_id;
     localStorage.setItem('autoEliteTeamId',teamId);localStorage.setItem('autoEliteTeamName',joinedTeamName);localStorage.setItem('autoEliteDeviceToken',deviceToken);localStorage.setItem('autoEliteServerSessionId',serverSessionId);
+    if(!editingTeamName&&ELITE_PLAYER_CODE_UI){clearElitePendingAccess();eliteAccessCode.value='';eliteAccessJoinRequested=false;}
     editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');joinMessage.textContent='';showGame();joinSucceeded=true;
   }catch(e){joinMessage.textContent=e.message;}finally{joinInProgress=false;joinBtn.disabled=false;if(joinSucceeded)pollOnce();}
 });
@@ -569,10 +631,22 @@ function render(state){
   delete document.body.dataset.eliteMiniWaiting;
  }
 
-  if(!state.team){clearSavedTeamIdentity(state.server_session_id||'');joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');showJoin('This phone needs to join the current local game.');return;}
+  if(!state.team){clearSavedTeamIdentity(state.server_session_id||'');joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');showJoin(joinMessage.textContent|| (ELITE_PLAYER_CODE_UI?'Enter your team name and game code to join.':'This phone needs to join the current local game.'));return;}
+  if(ELITE_PLAYER_CODE_UI&&state.player_access_status==='code_required'){
+   editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');
+   showJoin(joinMessage.textContent||'Scan the current TV QR code or enter the game code.');return;
+  }
+  // A scanned code may authorize a different event for the same existing team.
+  // Do not discard the team's credentials or bypass this join screen on a poll.
+  if(ELITE_PLAYER_CODE_UI&&eliteAccessJoinRequested&&!editingTeamName){showJoin(joinMessage.textContent||'Confirm your team name and join this game.');return;}
   joinedTeamName=state.team.name;localStorage.setItem('autoEliteTeamName',joinedTeamName);playerCanRename=!!state.player_can_rename;changeTeamBtn.classList.toggle('hidden',!playerCanRename);
   if(!playerCanRename&&editingTeamName){editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');teamNameInput.value=joinedTeamName;}
   if(!editingTeamName)showGame();
+  if(ELITE_PLAYER_CODE_UI&&state.player_access_status==='waiting'){
+   document.getElementById('content').innerHTML='<div class="big">BLITZ REGISTRATION COMPLETE</div><div class="question">You are registered for the upcoming Blitz.</div>';
+   document.getElementById('message').textContent='Keep this page open. Scan the mini-game QR code if you want to play the separate arcade game.';
+   stillPlayingPrompt.classList.add('hidden');return;
+  }
   const q=state.question,response=state.team_response,wager=state.team_wager;
   updateSpeedBonusOverlay(state,response);
   const teamActive=state.team.active!==false;
@@ -1165,7 +1239,7 @@ async function pollOnce(){
     if(!data.ok)return;
     if(data.state.app_build&&data.state.app_build!==PAGE_BUILD){const u=new URL(location.href);u.searchParams.set('build',data.state.app_build);u.searchParams.set('_reload',Date.now());location.replace(u.toString());return;}
     if(requestEpoch!==identityEpoch||requestTeamId!==teamId||requestDeviceToken!==deviceToken||requestServerSessionId!==serverSessionId)return;
-    const liveSessionId=data.state.server_session_id||'';if(requestServerSessionId&&liveSessionId&&requestServerSessionId!==liveSessionId){clearSavedTeamIdentity(liveSessionId);showJoin('This phone needs to join the current local game.');return;}
+    const liveSessionId=data.state.server_session_id||'';if(requestServerSessionId&&liveSessionId&&requestServerSessionId!==liveSessionId){clearSavedTeamIdentity(liveSessionId);showJoin(ELITE_PLAYER_CODE_UI?'Join the current game using its TV code.':'This phone needs to join the current local game.');return;}
     playerPollDelay=computePlayerPollDelay(data.state);
     syncEliteMiniClock(data.state,sentPerf,receivedPerf);
     applyEliteMiniPhoneTheme(data.state);

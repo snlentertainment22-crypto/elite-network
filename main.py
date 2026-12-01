@@ -14,6 +14,8 @@ import qrcode
 import daily_word
 from elite_device_registry import EliteDeviceRegistry
 from elite_device_alerts import configure_device_alerts
+from elite_game_access_lifecycle import GameAccessLifecycle, standalone_scope
+from elite_player_admission import PlayerAdmissionGate, AdmissionDenied, PLAYER_ACTIONS
 if os.environ.get("ELITE_HEADLESS") == "1":
     tk = None
     messagebox = None
@@ -29,7 +31,7 @@ from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlencode
 from urllib.request import Request, urlopen
 from game_builder.admin_data import get_game_builder_payload
 from game_builder.admin_game_list import get_review_games
@@ -1256,6 +1258,7 @@ class MiniGameController:
 
         self.deadline = None
         self.started_reason = ""
+        self.access_scope = None  # private, never included in snapshot
 
         self.responses = {}
 
@@ -1369,6 +1372,7 @@ class MiniGameController:
         reason="manual",
         game_type="reaction_rush",
         adult=False,
+        access_scope=None,
     ):
 
         with self.lock:
@@ -1472,6 +1476,7 @@ class MiniGameController:
             # If nobody joins, the server exits cleanly back to the channel.
 
             self.game_type = game_type
+            self.access_scope = access_scope or ("mini|run|" + secrets.token_urlsafe(24))
 
             self.active = True
             self.phase = "intro"
@@ -1581,6 +1586,7 @@ class MiniGameController:
             )
 
             self.active = False
+            self.access_scope = None
             self.phase = "idle"
 
             self.deadline = None
@@ -4376,6 +4382,17 @@ class NetworkController:
         self.completed_event_instances = set()
         self.last_clock_revision = scheduler.clock_revision
         self.last_auto_mini_slot = None
+        self.player_access = GameAccessLifecycle()
+        self.player_admission = PlayerAdmissionGate(self.player_access)
+
+    def _sync_player_access_locked(self, base):
+        with self.mini_game.lock:
+            mini_scope = self.mini_game.access_scope if self.mini_game.active else None
+        self.player_access.sync(
+            base, self.active_event_instance, mini_scope,
+            self.completed_event_instances,
+            mini_min_gap=int(self.scheduler.schedule.get("channel", {}).get("mini_game_min_gap_before_show_seconds", 180)),
+        )
 
     def _mini_game_team_snapshot(self):
 
@@ -4416,6 +4433,7 @@ class NetworkController:
         self.completed_event_instances.clear()
         self.last_auto_mini_slot = None
         self.mini_game.stop("clock jump")
+        self.player_access.close()
 
     def _start_show_locked(self, program):
         instance = self._event_instance(program)
@@ -4699,6 +4717,15 @@ class NetworkController:
                 "SCHEDULED GAME USED BACKUP !!!"
             )
 
+        if os.environ.get("ELITE_TV_DEVICE_MODE") == "1":
+            # Standalone arcade teams must not silently become Blitz players.
+            with self.engine.lock:
+                current = self.player_access.blitz.current()
+                session = self.engine.server_session_id
+                for team_id in list(self.engine.teams):
+                    if (current is None or current.scope != "blitz|" + instance
+                            or not self.player_access.blitz.allows(session, team_id)):
+                        del self.engine.teams[team_id]
         self.engine.reset_game()
 
         self.active_event_instance = instance
@@ -4839,6 +4866,7 @@ class NetworkController:
         def start_programmed_mini(
             game_type,
             reason,
+            access_scope=None,
         ):
             try:
                 adult_gibberish = (
@@ -4849,6 +4877,7 @@ class NetworkController:
                     reason,
                     game_type=game_type,
                     adult=adult_gibberish,
+                    access_scope=access_scope,
                 )
 
             except ValueError:
@@ -4868,6 +4897,7 @@ class NetworkController:
                         reason
                         + "  -  Skee fallback",
                         game_type=fallback,
+                        access_scope=access_scope,
                     )
 
                 else:
@@ -4959,6 +4989,7 @@ class NetworkController:
                 start_programmed_mini(
                     game_type,
                     "scheduled lead-in",
+                    access_scope="mini|" + slot,
                 )
 
             return
@@ -5096,6 +5127,7 @@ class NetworkController:
         start_programmed_mini(
             game_type,
             "automatic programmed mini",
+            access_scope=standalone_scope(scheduled["when"].isoformat()),
         )
 
 
@@ -5140,6 +5172,7 @@ class NetworkController:
             # completes. The schedule end time is a programming slot, not a hard kill.
             if self.active_event_instance is None:
                 self._maybe_start_auto_mini_locked(base)
+            self._sync_player_access_locked(base)
 
     def run_mini_game_now(self):
         # Backward-compatible host shortcut; Quick 3 is retired.
@@ -5154,6 +5187,7 @@ class NetworkController:
                 "host test",
                 game_type="reaction_rush",
             )
+            self._sync_player_access_locked(self.scheduler.get_snapshot())
 
     def run_gibberish_now(self, adult=None):
         with self.lock:
@@ -5168,6 +5202,7 @@ class NetworkController:
             self.mini_game.start(
                 "host test", game_type="gibberish", adult=adult,
             )
+            self._sync_player_access_locked(self.scheduler.get_snapshot())
 
     def run_brain_warp_now(self):
         with self.lock:
@@ -5177,6 +5212,7 @@ class NetworkController:
             if self.mini_game.active:
                 self.mini_game.stop("host override")
             self.mini_game.start("host test", game_type="brain_warp")
+            self._sync_player_access_locked(self.scheduler.get_snapshot())
 
     def run_skee_ball_now(self):
         with self.lock:
@@ -5191,6 +5227,7 @@ class NetworkController:
             if self.mini_game.active:
                 self.mini_game.stop("host override")
             self.mini_game.start("host test", game_type="skee_ball")
+            self._sync_player_access_locked(self.scheduler.get_snapshot())
 
     def get_snapshot(self):
         self.tick()
@@ -5452,6 +5489,37 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
         if supplied:
             return supplied[7:] if supplied.startswith("Bearer ") else ""
         return self._elite_browser_credential()
+
+    def _elite_tv_join_qr_state_locked(self):
+        # Caller holds the controller lock with the matching TV snapshot.
+        # This projection must never be returned by public /api/state.
+        result = {}
+        for kind in ("blitz", "mini"):
+            admission = getattr(NETWORK_CONTROL.player_access, kind).current()
+            if admission is not None:
+                result[kind] = {
+                    "url": "/api/tv/join-qr.png?kind=" + kind + "&epoch=" + admission.epoch,
+                    "code": admission.code,
+                }
+        return result
+
+    def _elite_serve_tv_join_qr(self, query):
+        if not self._elite_device_mode() or self._elite_tv_access() is None:
+            return self._send_json({"ok": False, "error": "TV access not authorized"}, HTTPStatus.FORBIDDEN)
+        kinds = query.get("kind", [])
+        epochs = query.get("epoch", [])
+        if len(kinds) != 1 or kinds[0] not in ("blitz", "mini") or len(epochs) != 1:
+            return self._send_json({"ok": False, "error": "Invalid QR request"}, HTTPStatus.BAD_REQUEST)
+        kind, epoch = kinds[0], epochs[0]
+        with NETWORK_CONTROL.lock:
+            NETWORK_CONTROL.tick()
+            admission = getattr(NETWORK_CONTROL.player_access, kind).current()
+            if admission is None or admission.epoch != epoch:
+                return self._send_json({"ok": False, "error": "Game QR expired"}, HTTPStatus.NOT_FOUND)
+            join_url = get_player_join_url() + "?" + urlencode({"game": kind, "code": admission.code})
+        buffer = io.BytesIO()
+        qrcode.make(join_url).save(buffer, format="PNG")
+        return self._send_bytes(buffer.getvalue(), "image/png")
 
     def _elite_tv_access(self):
         # Permanent Elite Box authorization.
@@ -5781,6 +5849,8 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
         # replace only main.py while still using the new shared channel assets.
         if path.name.lower() == "network_monitor.html":
             text = text.replace("__ELITE_MONITOR_DEVICE_MODE__", "true" if self._elite_device_mode() else "false")
+        if path.name.lower() == "player.html":
+            text = text.replace("__ELITE_PLAYER_CODE_UI__", "true" if self._elite_device_mode() else "false")
         if path.name.lower() == "tv.html":
             text = text.replace("__ELITE_TV_DEVICE_MODE__", "true" if self._elite_device_mode() else "false")
             old_render_channel = """function renderChannel(state){const n=state.network||{};const type=n.filler_type||'did_you_know';if(type==='did_you_know')setBackground('/assets/slides/did_you_know_bg.png');else document.getElementById('screen').style.backgroundImage='none';let body='';\n if(type==='did_you_know'){body=`<div class=\"channelCard\"><div class=\"label\">DID YOU KNOW?</div><div class=\"main\">${esc(n.did_you_know||'Elite facts are loading.')}</div><div class=\"small\">${networkNextLine(n)}</div></div>`;}\n else if(type==='sponsor'){body=`<div class=\"channelCard\"><div class=\"label\">ELITE NETWORK SPONSOR</div><div class=\"main\">YOUR BUSINESS COULD BE HERE</div><div class=\"small\">Local  -  Regional  -  Network-wide sponsor rotations<br>${networkNextLine(n)}</div></div>`;}\n else if(type==='tv_guide'){body=`<div class=\"channelCard\"><div class=\"label\">TODAY ON ELITE</div>${guideMarkup(n)}<div class=\"small\">Sports  -  Elite Blitz  -  After Dark  -  Mini-Games</div></div>`;}\n else {const nx=n.next_event||{};body=`<div class=\"channelCard\"><div class=\"label\">COMING UP ON ELITE</div><div class=\"main\">${esc(nx.title||'ELITE CHANNEL')}</div>${nx.seconds_until!=null?`<div class=\"comingTime\">${formatCountdown(nx.seconds_until)}</div>`:''}<div class=\"small\">${nx.start_iso?`Starts at ${formatNetworkClock(nx.start_iso)}`:'More Elite programming coming up.'}</div></div>`;}\n document.getElementById('overlay').innerHTML=`<div class=\"networkShell\"><div class=\"channelClock\">${esc(n.now_display||'')}</div>${body}</div>`;\n}"""
@@ -5977,6 +6047,9 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 return self._send_json({"ok": True, **daily_word.counts(NETWORK.now())})
             except Exception:
                 return self._send_json({"ok": False, "error": "Counts temporarily unavailable"}, HTTPStatus.SERVICE_UNAVAILABLE)
+
+        if path == "/api/tv/join-qr.png":
+            return self._elite_serve_tv_join_qr(query)
 
         if path == "/join-qr.png":
             join_url = (
@@ -6291,41 +6364,52 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 [None],
             )[0]
 
-            network_state = (
-                NETWORK_CONTROL.get_snapshot()
-            )
+            with NETWORK_CONTROL.lock:
+                tv_join_qr = None
+                if path == "/api/tv/state" and self._elite_device_mode():
+                    network_state = NETWORK_CONTROL.get_snapshot()
+                    tv_join_qr = self._elite_tv_join_qr_state_locked()
+                else:
+                    network_state = NETWORK_CONTROL.get_snapshot()
 
-            state = ENGINE.get_public_state(
-                team_id,
-                device_token,
-                server_session_id,
-            )
+                state = ENGINE.get_public_state(
+                    team_id,
+                    device_token,
+                    server_session_id,
+                )
 
-            secure_player = path == "/api/state" and self._elite_device_mode()
-            if secure_player:
-                state["network"] = self._elite_player_network_state(network_state)
-                if state["screen"] not in ("reveal", "sociable", "speed_bonus", "scores", "round_complete", "game_complete"):
-                    state["team_response"] = self._elite_locked_answer_receipt(state.get("team_response"))
-                if state["screen"] in ("pregame", "rules", "category", "wager"):
-                    # Do not let players preview the question before wagering.
-                    state["question"]["question"] = ""
-                    state["question"]["choices"] = []
-            else:
-                state["network"] = network_state
+                secure_player = path == "/api/state" and self._elite_device_mode()
+                if secure_player:
+                    state["player_access_status"] = (
+                        NETWORK_CONTROL.player_admission.status(
+                            server_session_id, team_id, bool((network_state.get("mini_game") or {}).get("active"))
+                        ) if state.get("team") else "code_required"
+                    )
+                    state["network"] = self._elite_player_network_state(network_state)
+                    if state["screen"] not in ("reveal", "sociable", "speed_bonus", "scores", "round_complete", "game_complete"):
+                        state["team_response"] = self._elite_locked_answer_receipt(state.get("team_response"))
+                    if state["screen"] in ("pregame", "rules", "category", "wager"):
+                        # Do not let players preview the question before wagering.
+                        state["question"]["question"] = ""
+                        state["question"]["choices"] = []
+                else:
+                    state["network"] = network_state
 
-            if state.get("team"):
-                mini = NETWORK_CONTROL.mini_game
-                with mini.lock:
-                    response = mini.get_team_response(team_id)
-                    if secure_player and mini.game_type == "quick_3" and mini.phase not in ("reveal", "outro"):
-                        response = self._elite_locked_answer_receipt(response)
-                    state["mini_team_response"] = response
-            else:
-                state["mini_team_response"] = None
+                if state.get("team"):
+                    mini = NETWORK_CONTROL.mini_game
+                    with mini.lock:
+                        response = mini.get_team_response(team_id)
+                        if secure_player and mini.game_type == "quick_3" and mini.phase not in ("reveal", "outro"):
+                            response = self._elite_locked_answer_receipt(response)
+                        state["mini_team_response"] = response
+                else:
+                    state["mini_team_response"] = None
 
-            state["join_url"] = (
-                get_player_join_url()
-            )
+                state["join_url"] = (
+                    get_player_join_url()
+                )
+                if tv_join_qr is not None:
+                    state["tv_join_qr"] = tv_join_qr
 
             return self._send_json(
                 {
@@ -6720,9 +6804,247 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 HTTPStatus.BAD_REQUEST
             )
 
+    def _elite_player_action(self, parsed, payload):
+        # Existing local game handlers. Secure requests enter through the
+        # controller-locked admission dispatcher; legacy local mode is unchanged.
+        def result(payload, status=HTTPStatus.OK):
+            return payload, status
+
+        if parsed.path == "/api/join":
+            if self._elite_device_mode():
+                with ENGINE.lock:
+                    team = NETWORK_CONTROL.player_admission.join(ENGINE, payload)
+            else:
+                team = ENGINE.join_team(
+                    payload.get("team_name", ""), client_id=payload.get("client_id", "")
+                )
+            return result(
+                {"ok": True, "team": team, "server_session_id": ENGINE.server_session_id}
+            )
+
+        if parsed.path == "/api/team-name":
+            team = ENGINE.rename_team(
+                payload.get("team_id"),
+                payload.get("team_name", ""),
+                actor="player",
+                device_token=payload.get("device_token"),
+                server_session_id=payload.get("server_session_id"),
+            )
+            return result(
+                {"ok": True, "team": team, "server_session_id": ENGINE.server_session_id}
+            )
+
+        if parsed.path == "/api/still-playing":
+            team = ENGINE.still_playing(
+                payload.get("team_id"),
+                device_token=payload.get("device_token"),
+                server_session_id=payload.get("server_session_id"),
+            )
+            return result({"ok": True, "team": team})
+
+        if parsed.path == "/api/wager":
+            wager = ENGINE.submit_wager(
+                payload.get("team_id"),
+                payload.get("percent"),
+                device_token=payload.get("device_token"),
+                server_session_id=payload.get("server_session_id"),
+            )
+
+            return result(
+                {
+                    "ok": True,
+                    "wager": wager,
+                }
+            )
+
+        if parsed.path == "/api/skee-control":
+
+            team_id = payload.get(
+                "team_id"
+            )
+
+            with ENGINE.lock:
+
+                team = (
+                    ENGINE
+                    ._authorized_team_locked(
+                        team_id,
+                        payload.get(
+                            "device_token"
+                        ),
+                        payload.get(
+                            "server_session_id"
+                        ),
+                    )
+                )
+
+            if team is None:
+                raise ValueError(
+                    "This phone is not attached "
+                    "to that team. Rejoin first."
+                )
+
+            control = (
+                NETWORK_CONTROL
+                .mini_game
+                .submit_skee_control(
+                    team_id,
+                    payload.get(
+                        "action",
+                        "",
+                    ),
+                )
+            )
+
+            return result(
+                {
+                    "ok": True,
+                    "control": control,
+                }
+            )
+
+
+        if parsed.path == "/api/mini-answer":
+            # Gibberish and Brain Warp accept typed guesses; choice-index
+            # mini-games retain their original answer protocol.
+            is_typed_puzzle = NETWORK_CONTROL.mini_game.game_type in (
+                "gibberish", "brain_warp"
+            )
+            if not is_typed_puzzle:
+                choice_index = payload.get("choice_index")
+                if isinstance(choice_index, bool):
+                    raise ValueError("Invalid mini-game answer.")
+                try:
+                    choice_index = int(choice_index)
+                except Exception:
+                    raise ValueError("Invalid mini-game answer.")
+
+            team_id = payload.get(
+                "team_id"
+            )
+
+            with ENGINE.lock:
+
+                team = (
+                    ENGINE._authorized_team_locked(
+                        team_id,
+                        payload.get(
+                            "device_token"
+                        ),
+                        payload.get(
+                            "server_session_id"
+                        ),
+                    )
+                )
+
+                if team is None:
+                    raise ValueError(
+                        "This phone is not attached "
+                        "to that team. Rejoin first."
+                    )
+
+            if is_typed_puzzle:
+                response = NETWORK_CONTROL.mini_game.submit_gibberish_answer(
+                    team_id,
+                    payload.get("answer_text", ""),
+                    question_index=payload.get("question_index"),
+                )
+            else:
+                response = NETWORK_CONTROL.mini_game.submit_answer(
+                    team_id,
+                    choice_index,
+                    question_index=payload.get("question_index"),
+                )
+
+            if self._elite_device_mode() and "choice_index" in response and "reaction_seconds" not in response:
+                # Typed puzzles intentionally give immediate feedback; reaction taps give timing.
+                response = self._elite_locked_answer_receipt(response)
+            return result(
+                {
+                    "ok": True,
+                    "response": response,
+                }
+            )
+
+        if parsed.path == "/api/answer":
+            choice_index = payload.get(
+                "choice_index"
+            )
+
+            if isinstance(
+                choice_index,
+                bool,
+            ):
+                raise ValueError(
+                    "Invalid answer choice."
+                )
+
+            try:
+                choice_index = int(
+                    choice_index
+                )
+
+            except Exception:
+                raise ValueError(
+                    "Invalid answer choice."
+                )
+
+            response = ENGINE.submit_answer(
+                payload.get("team_id"),
+                choice_index,
+                device_token=payload.get("device_token"),
+                server_session_id=payload.get("server_session_id"),
+            )
+
+            if self._elite_device_mode():
+                response = self._elite_locked_answer_receipt(response)
+            return result(
+                {
+                    "ok": True,
+                    "response": response,
+                }
+            )
+
+        if parsed.path == "/api/final":
+            response = ENGINE.submit_final_wager(
+                payload.get("team_id"),
+                payload.get("decision"),
+                payload.get("answer_text", ""),
+                device_token=payload.get("device_token"),
+                server_session_id=payload.get("server_session_id"),
+            )
+            if self._elite_device_mode():
+                response = self._elite_locked_answer_receipt(response)
+            return result({"ok": True, "response": response})
+
+        return result({"ok": False, "error": "Not found"}, HTTPStatus.NOT_FOUND)
+
+    def _elite_dispatch_player_action(self, parsed, payload):
+        if not self._elite_device_mode():
+            return self._send_json(*self._elite_player_action(parsed, payload))
+        try:
+            with NETWORK_CONTROL.lock:
+                NETWORK_CONTROL.tick()
+                if parsed.path in ("/api/answer", "/api/wager", "/api/final") and not NETWORK_CONTROL.active_event_instance:
+                    raise AdmissionDenied("No active Blitz game.")
+                if parsed.path != "/api/join":
+                    with ENGINE.lock:
+                        NETWORK_CONTROL.player_admission.require(
+                            ENGINE, payload, parsed.path, NETWORK_CONTROL.mini_game.active)
+                response = self._elite_player_action(parsed, payload)
+            return self._send_json(*response)
+        except AdmissionDenied as exc:
+            return self._send_json({"ok": False, "error": str(exc)}, exc.status)
+
     def do_POST(self):
         parsed = urlparse(self.path)
         try:
+            # Game Builder remains local-only on the public Network. Match the
+            # GET restriction before parsing any body or invoking Builder code.
+            if (parsed.path == "/api/admin/game-builder" or
+                    parsed.path.startswith("/api/admin/game-builder/")):
+                if os.environ.get("ELITE_HEADLESS") == "1" or self._elite_device_mode():
+                    return self._send_json({"ok": False, "error": "Administration disabled on public server"}, HTTPStatus.FORBIDDEN)
             if parsed.path in ("/api/admin/devices/assign", "/api/admin/devices/revoke", "/api/admin/devices/reactivate", "/api/admin/venues/rename"):
                 return self._handle_device_management(parsed.path)
             if parsed.path in ("/api/admin/session/login", "/api/admin/session/logout"):
@@ -6754,6 +7076,19 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                     request_length = 0
                 if not 0 < request_length <= 1024:
                     return self._send_json({"ok": False, "error": "Invalid override request size"}, HTTPStatus.BAD_REQUEST)
+            if parsed.path in PLAYER_ACTIONS:
+                if self._elite_device_mode():
+                    try:
+                        length = int(self.headers.get("Content-Length", "0"))
+                    except ValueError:
+                        length = 0
+                    if not 0 < length <= 4096 or self.headers.get("Transfer-Encoding"):
+                        self.close_connection = True
+                        return self._send_json({"ok": False, "error": "Invalid request size"}, HTTPStatus.BAD_REQUEST)
+                payload = self._read_json_body()
+                if not isinstance(payload, dict):
+                    return self._send_json({"ok": False, "error": "Invalid request"}, HTTPStatus.BAD_REQUEST)
+                return self._elite_dispatch_player_action(parsed, payload)
             payload = self._read_json_body()
 
             # ====================================================
@@ -6932,49 +7267,6 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 )
                 return self._send_json({"ok": True})
 
-            if parsed.path == "/api/join":
-                team = ENGINE.join_team(
-                    payload.get("team_name", ""), client_id=payload.get("client_id", "")
-                )
-                return self._send_json(
-                    {"ok": True, "team": team, "server_session_id": ENGINE.server_session_id}
-                )
-
-            if parsed.path == "/api/team-name":
-                team = ENGINE.rename_team(
-                    payload.get("team_id"),
-                    payload.get("team_name", ""),
-                    actor="player",
-                    device_token=payload.get("device_token"),
-                    server_session_id=payload.get("server_session_id"),
-                )
-                return self._send_json(
-                    {"ok": True, "team": team, "server_session_id": ENGINE.server_session_id}
-                )
-
-            if parsed.path == "/api/still-playing":
-                team = ENGINE.still_playing(
-                    payload.get("team_id"),
-                    device_token=payload.get("device_token"),
-                    server_session_id=payload.get("server_session_id"),
-                )
-                return self._send_json({"ok": True, "team": team})
-
-            if parsed.path == "/api/wager":
-                wager = ENGINE.submit_wager(
-                    payload.get("team_id"),
-                    payload.get("percent"),
-                    device_token=payload.get("device_token"),
-                    server_session_id=payload.get("server_session_id"),
-                )
-
-                return self._send_json(
-                    {
-                        "ok": True,
-                        "wager": wager,
-                    }
-                )
-
             if parsed.path == "/api/channel-content-finished":
                 if self._elite_device_mode() and self._elite_tv_access() is None:
                     return self._send_json({"ok": False, "error": "TV access not authorized"}, HTTPStatus.FORBIDDEN)
@@ -6994,54 +7286,9 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 )
 
 
-            if parsed.path == "/api/skee-control":
-
-                team_id = payload.get(
-                    "team_id"
-                )
-
-                with ENGINE.lock:
-
-                    team = (
-                        ENGINE
-                        ._authorized_team_locked(
-                            team_id,
-                            payload.get(
-                                "device_token"
-                            ),
-                            payload.get(
-                                "server_session_id"
-                            ),
-                        )
-                    )
-
-                if team is None:
-                    raise ValueError(
-                        "This phone is not attached "
-                        "to that team. Rejoin first."
-                    )
-
-                control = (
-                    NETWORK_CONTROL
-                    .mini_game
-                    .submit_skee_control(
-                        team_id,
-                        payload.get(
-                            "action",
-                            "",
-                        ),
-                    )
-                )
-
-                return self._send_json(
-                    {
-                        "ok": True,
-                        "control": control,
-                    }
-                )
-
-
             if parsed.path == "/api/skee-result":
+                if self._elite_device_mode() and self._elite_tv_access() is None:
+                    return self._send_json({"ok": False, "error": "TV access not authorized"}, HTTPStatus.FORBIDDEN)
 
                 result = (
                     NETWORK_CONTROL
@@ -7058,119 +7305,6 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                     result
                 )
 
-
-            if parsed.path == "/api/mini-answer":
-                # Gibberish and Brain Warp accept typed guesses; choice-index
-                # mini-games retain their original answer protocol.
-                is_typed_puzzle = NETWORK_CONTROL.mini_game.game_type in (
-                    "gibberish", "brain_warp"
-                )
-                if not is_typed_puzzle:
-                    choice_index = payload.get("choice_index")
-                    if isinstance(choice_index, bool):
-                        raise ValueError("Invalid mini-game answer.")
-                    try:
-                        choice_index = int(choice_index)
-                    except Exception:
-                        raise ValueError("Invalid mini-game answer.")
-
-                team_id = payload.get(
-                    "team_id"
-                )
-
-                with ENGINE.lock:
-
-                    team = (
-                        ENGINE._authorized_team_locked(
-                            team_id,
-                            payload.get(
-                                "device_token"
-                            ),
-                            payload.get(
-                                "server_session_id"
-                            ),
-                        )
-                    )
-
-                    if team is None:
-                        raise ValueError(
-                            "This phone is not attached "
-                            "to that team. Rejoin first."
-                        )
-
-                if is_typed_puzzle:
-                    response = NETWORK_CONTROL.mini_game.submit_gibberish_answer(
-                        team_id,
-                        payload.get("answer_text", ""),
-                        question_index=payload.get("question_index"),
-                    )
-                else:
-                    response = NETWORK_CONTROL.mini_game.submit_answer(
-                        team_id,
-                        choice_index,
-                        question_index=payload.get("question_index"),
-                    )
-
-                if self._elite_device_mode() and "choice_index" in response and "reaction_seconds" not in response:
-                    # Typed puzzles intentionally give immediate feedback; reaction taps give timing.
-                    response = self._elite_locked_answer_receipt(response)
-                return self._send_json(
-                    {
-                        "ok": True,
-                        "response": response,
-                    }
-                )
-
-            if parsed.path == "/api/answer":
-                choice_index = payload.get(
-                    "choice_index"
-                )
-
-                if isinstance(
-                    choice_index,
-                    bool,
-                ):
-                    raise ValueError(
-                        "Invalid answer choice."
-                    )
-
-                try:
-                    choice_index = int(
-                        choice_index
-                    )
-
-                except Exception:
-                    raise ValueError(
-                        "Invalid answer choice."
-                    )
-
-                response = ENGINE.submit_answer(
-                    payload.get("team_id"),
-                    choice_index,
-                    device_token=payload.get("device_token"),
-                    server_session_id=payload.get("server_session_id"),
-                )
-
-                if self._elite_device_mode():
-                    response = self._elite_locked_answer_receipt(response)
-                return self._send_json(
-                    {
-                        "ok": True,
-                        "response": response,
-                    }
-                )
-
-            if parsed.path == "/api/final":
-                response = ENGINE.submit_final_wager(
-                    payload.get("team_id"),
-                    payload.get("decision"),
-                    payload.get("answer_text", ""),
-                    device_token=payload.get("device_token"),
-                    server_session_id=payload.get("server_session_id"),
-                )
-                if self._elite_device_mode():
-                    response = self._elite_locked_answer_receipt(response)
-                return self._send_json({"ok": True, "response": response})
 
             self._send_json({"ok": False, "error": "Not found"}, HTTPStatus.NOT_FOUND)
 

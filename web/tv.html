@@ -1760,7 +1760,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040a;fon
     <div id="showBug" class="showBug hidden"></div>
     <div id="gibJoinPanel" class="hidden" aria-label="Scan QR code to join Elite Gibberish">
       <div class="gibQrLabel">SCAN TO JOIN</div>
-      <img src="/join-qr.png" alt="Scan with your phone to join Elite Network">
+      <img data-elite-game-qr="mini" alt="Scan with your phone to join Elite Network">
       <div class="gibQrSub">PLAY ON YOUR PHONE</div>
     </div>
     <div id="eliteAdBanner" class="hidden">
@@ -1881,7 +1881,7 @@ function renderCategory(state){
       <div style="width:31%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px">
 
         <div style="background:white;padding:14px;border-radius:16px;box-shadow:0 0 28px rgba(99,223,255,.55);width:88%;box-sizing:border-box">
-          <img src="/join-qr.png" style="display:block;width:100%;aspect-ratio:1;object-fit:contain">
+          <img data-elite-game-qr="blitz" style="display:block;width:100%;aspect-ratio:1;object-fit:contain">
         </div>
 
         <div style="font-size:34px;font-weight:1000;color:#63dfff;text-align:center;text-shadow:0 3px 12px #000">
@@ -2734,7 +2734,7 @@ function renderNetworkProgram(state){
       </div>
       <div class="eliteBlitzQrStack">
        <div class="eliteMiniJoinQr">
-        <img src="/join-qr.png" alt="Scan to join Elite Network">
+        <img data-elite-game-qr="blitz" alt="Scan to join Elite Network">
        </div>
        <div class="eliteBlitzQrCaption"><span>ELITE BLITZ TRIVIA</span><span>GAME STARTS SOON!</span></div>
       </div>
@@ -2778,7 +2778,7 @@ function renderNetworkProgram(state){
        <div class="networkNext">Scan now to play when the countdown ends!</div><div class="eliteMiniJoinPromo" id="eliteMiniJoinPromo" hidden></div>
       </div>
       <div class="eliteMiniJoinQr">
-       <img src="/join-qr.png" alt="Scan to join Elite Network">
+       <img data-elite-game-qr="mini" alt="Scan to join Elite Network">
       </div>
      </div>
     </div>`;
@@ -3067,6 +3067,29 @@ function nextTvPollMs(state){
  }
  return Math.max(800,Math.min(POLL_IDLE_MS,Math.round(wait)));
 }
+// Step 47C: only authorized TV state supplies event-specific QR URLs.
+// Keep stable image nodes and never assign the same URL twice.
+function updateEliteGameQr(state){
+ const entries=state?.tv_join_qr||{};
+ document.querySelectorAll('img[data-elite-game-qr]').forEach(img=>{
+  const kind=img.dataset.eliteGameQr;
+  const url=ELITE_DEVICE_MODE?(entries[kind]?.url||''):'/join-qr.png';
+  let codeLabel=img.nextElementSibling?.hasAttribute('data-elite-manual-code')?img.nextElementSibling:null;
+  if(ELITE_DEVICE_MODE&&!codeLabel){
+   codeLabel=document.createElement('div');codeLabel.dataset.eliteManualCode='1';
+   codeLabel.style.cssText='font-size:clamp(10px,1.15vw,24px);font-weight:900;line-height:1.15;letter-spacing:.04em;text-align:center;background:#fff;color:#101827;padding:3px 1px;border-radius:3px;white-space:nowrap;';
+   img.insertAdjacentElement('afterend',codeLabel);
+  }
+  if(codeLabel){const code=entries[kind]?.code||'';const label=code?'CODE: '+code:'';if(codeLabel.textContent!==label)codeLabel.textContent=label;codeLabel.hidden=!url||!code;}
+  if(url){
+   if(img.getAttribute('src')!==url)img.setAttribute('src',url);
+   img.style.visibility='';
+  }else{
+   if(img.hasAttribute('src'))img.removeAttribute('src');
+   img.style.visibility='hidden';
+  }
+ });
+}
 async function poll(){
  let nextMs=5000;
  try{
@@ -3074,6 +3097,7 @@ async function poll(){
   if(ELITE_DEVICE_MODE&&eliteActivationBusy){setTimeout(poll,3000);return;}
   const r=await fetchWithTimeout(ELITE_DEVICE_MODE?'/api/tv/state':'/api/state',{cache:'no-store'});
   if(ELITE_DEVICE_MODE&&r.status===403){
+   updateEliteGameQr(null);
    if(!eliteActivationBusy)showEliteActivationStatus(await eliteBrowserApi('/api/device/browser/status'));
    setTimeout(poll,3000);
    return;
@@ -3097,9 +3121,11 @@ async function poll(){
     LAST_RENDER_KEY=key;
     render(d.state);
    }
+   updateEliteGameQr(d.state);
    updateEliteMiniTvClock();
   }
  }catch(e){
+  if(ELITE_DEVICE_MODE)updateEliteGameQr(null);
   if(ELITE_DEVICE_MODE)showEliteActivation('Waiting for a secure connection to Elite Network...');
   else document.getElementById('footer').textContent='Waiting for local Auto Elite server...';
  }
