@@ -1,632 +1,632 @@
 {
-  "version": 4,
-  "note": "Editorial candidate 2026-11-25; one puzzle per round from each existing difficulty tier. Phonetic challenge increased. Requires spoken playtest and local verification before deployment. Regular and After Dark separate.",
+  "version": 5,
+  "note": "December 2, 2026: refreshed phonetic word boundaries; 24 regular and 24 After Dark, eight per difficulty tier. Preserve version 4 ID and tier mapping. Editorial candidates for spoken playtesting.",
   "regular": [
     {
       "id": "regular-001",
       "difficulty": "easy",
-      "phrase": "AISLE BEE THEIR FOUR YEW",
+      "phrase": "FUR STAYED",
       "choices": [
-        "I'll be there for you",
-        "You can count on me",
-        "I will stand by you",
-        "Always here for you"
+        "First aid",
+        "Fire escape",
+        "First place",
+        "Safety net"
       ],
       "correct_index": 0,
-      "answer_display": "I'll be there for you"
+      "answer_display": "First aid"
     },
     {
       "id": "regular-002",
       "difficulty": "easy",
-      "phrase": "WHALE COME TWO THE JUNGLE",
+      "phrase": "WEIGH TIN GROOM",
       "choices": [
-        "A walk on the wild side",
-        "Welcome to the jungle",
-        "Into the wilderness",
-        "The jungle is calling"
+        "Living room",
+        "Waiting room",
+        "Train station",
+        "Wedding hall"
       ],
       "correct_index": 1,
-      "answer_display": "Welcome to the jungle"
+      "answer_display": "Waiting room"
     },
     {
       "id": "regular-003",
       "difficulty": "easy",
-      "phrase": "OLIVE YEW SEW MUCH",
+      "phrase": "PAY PERT RAIL",
       "choices": [
-        "Love you to pieces",
-        "I miss you so much",
-        "I love you so much",
-        "You mean everything to me"
+        "Paper route",
+        "Trail mix",
+        "Paper trail",
+        "Paper plane"
       ],
       "correct_index": 2,
-      "answer_display": "I love you so much"
+      "answer_display": "Paper trail"
     },
     {
       "id": "regular-004",
       "difficulty": "easy",
-      "phrase": "ACHE KEY LESS HEAL",
+      "phrase": "EYE MULL EARS",
       "choices": [
-        "A weak spot",
-        "Heel of a shoe",
-        "A fatal flaw",
-        "Achilles' heel"
+        "I hear you",
+        "Keep listening",
+        "All eyes on me",
+        "I'm all ears"
       ],
       "correct_index": 3,
-      "answer_display": "Achilles' heel"
+      "answer_display": "I'm all ears"
     },
     {
       "id": "regular-005",
       "difficulty": "easy",
-      "phrase": "WEED KNEAD TOO TAWK",
+      "phrase": "FAIR ISS WEAL",
       "choices": [
-        "We need to talk",
-        "Can we have a word?",
-        "Let me explain something",
-        "We should catch up"
+        "Ferris wheel",
+        "Roller coaster",
+        "Carousel",
+        "Driving wheel"
       ],
       "correct_index": 0,
-      "answer_display": "We need to talk"
+      "answer_display": "Ferris wheel"
     },
     {
       "id": "regular-006",
       "difficulty": "easy",
-      "phrase": "EYE CANT BEE LEAF MY EYES",
+      "phrase": "FUR TUNE TELL HER",
       "choices": [
-        "Seeing is believing",
-        "I can't believe my eyes",
-        "I must be dreaming",
-        "I can hardly imagine"
+        "Mind reader",
+        "Fortune teller",
+        "Lucky charm",
+        "Crystal ball"
       ],
       "correct_index": 1,
-      "answer_display": "I can't believe my eyes"
+      "answer_display": "Fortune teller"
     },
     {
       "id": "regular-007",
       "difficulty": "easy",
-      "phrase": "THERE ISLE KNOW PLACE LIKE HOME",
+      "phrase": "SEA CRIT UH GENT",
       "choices": [
-        "Home is where the heart is",
-        "Make yourself at home",
-        "There's no place like home",
-        "Home sweet home"
+        "Double agent",
+        "Private detective",
+        "Secret agent",
+        "Undercover cop"
       ],
       "correct_index": 2,
-      "answer_display": "There's no place like home"
+      "answer_display": "Secret agent"
     },
     {
       "id": "regular-008",
       "difficulty": "easy",
-      "phrase": "YORE PULL INK MY LEG",
+      "phrase": "PEP PURR OWN EE",
       "choices": [
-        "You must be joking",
-        "Are you kidding me?",
-        "Playing a practical joke",
-        "You're pulling my leg"
+        "Salami",
+        "Mozzarella",
+        "Paparazzi",
+        "Pepperoni"
       ],
       "correct_index": 3,
-      "answer_display": "You're pulling my leg"
+      "answer_display": "Pepperoni"
     },
     {
       "id": "regular-009",
       "difficulty": "medium",
-      "phrase": "AISLE CROSS THAT BRIDGE WEN EYE COME TWO IT",
+      "phrase": "WRECK HUG NIZE",
       "choices": [
-        "I'll cross that bridge when I come to it",
-        "One step at a time",
-        "Take the long way around",
-        "Burning bridges behind me"
+        "Recognize",
+        "Remember",
+        "Realize",
+        "Reconsider"
       ],
       "correct_index": 0,
-      "answer_display": "I'll cross that bridge when I come to it"
+      "answer_display": "Recognize"
     },
     {
       "id": "regular-010",
       "difficulty": "medium",
-      "phrase": "KNOTT AWL HEROES WEAR CAPES",
+      "phrase": "THUG RATE DUH BAIT",
       "choices": [
-        "Every hero needs a sidekick",
-        "Not all heroes wear capes",
-        "A hero in disguise",
-        "Some heroes never get credit"
+        "The great escape",
+        "The great debate",
+        "The big question",
+        "The final decision"
       ],
       "correct_index": 1,
-      "answer_display": "Not all heroes wear capes"
+      "answer_display": "The great debate"
     },
     {
       "id": "regular-011",
       "difficulty": "medium",
-      "phrase": "EWE KNEAD TOO SEA IT TWO BEE LEAF IT",
+      "phrase": "OW TUV THUD BLEW",
       "choices": [
-        "Seeing is believing",
-        "I could not believe my eyes",
-        "You need to see it to believe it",
-        "Believe what you want to believe"
+        "Into the unknown",
+        "Out of sight",
+        "Out of the blue",
+        "Over the moon"
       ],
       "correct_index": 2,
-      "answer_display": "You need to see it to believe it"
+      "answer_display": "Out of the blue"
     },
     {
       "id": "regular-012",
       "difficulty": "medium",
-      "phrase": "EYE WOOD KNOTT GO THEIR",
+      "phrase": "NECK STUB KIN",
       "choices": [
-        "I would think twice",
-        "Do not push your luck",
-        "That is out of bounds",
-        "I would not go there"
+        "Nearest neighbor",
+        "Family tree",
+        "Best friend",
+        "Next of kin"
       ],
       "correct_index": 3,
-      "answer_display": "I would not go there"
+      "answer_display": "Next of kin"
     },
     {
       "id": "regular-013",
       "difficulty": "medium",
-      "phrase": "EYE SCREAM FOUR ICE CREAM",
+      "phrase": "YOO NIGH TEDS TATES",
       "choices": [
-        "I scream for ice cream",
-        "A sweet tooth",
-        "Ice cream makes me happy",
-        "Screaming for attention"
+        "United States",
+        "United Nations",
+        "United Kingdom",
+        "State of the union"
       ],
       "correct_index": 0,
-      "answer_display": "I scream for ice cream"
+      "answer_display": "United States"
     },
     {
       "id": "regular-014",
       "difficulty": "medium",
-      "phrase": "BEE LEAF IT OAR KNOTT",
+      "phrase": "HAUL UHF AIM",
       "choices": [
-        "Seeing is believing",
-        "Believe it or not",
-        "Truth is stranger than fiction",
-        "Take it or leave it"
+        "Wall of fame",
+        "Hall of fame",
+        "Walk of fame",
+        "Claim to fame"
       ],
       "correct_index": 1,
-      "answer_display": "Believe it or not"
+      "answer_display": "Hall of fame"
     },
     {
       "id": "regular-015",
       "difficulty": "medium",
-      "phrase": "WONCE IN A BLEW MOON",
+      "phrase": "SIGH LENT TREAT MINT",
       "choices": [
-        "Every now and then",
-        "A rare occasion",
-        "Once in a blue moon",
-        "Over the moon"
+        "Cold shoulder",
+        "Quiet time",
+        "Silent treatment",
+        "A secret message"
       ],
       "correct_index": 2,
-      "answer_display": "Once in a blue moon"
+      "answer_display": "Silent treatment"
     },
     {
       "id": "regular-016",
       "difficulty": "medium",
-      "phrase": "EYE NO FOUR UH FACT",
+      "phrase": "THUD EYE IZ KAST",
       "choices": [
-        "As a matter of fact",
-        "I have proof of that",
-        "I know what I saw",
-        "I know for a fact"
+        "The price is right",
+        "The ice is cracked",
+        "The game is over",
+        "The die is cast"
       ],
       "correct_index": 3,
-      "answer_display": "I know for a fact"
+      "answer_display": "The die is cast"
     },
     {
       "id": "regular-017",
       "difficulty": "hard",
-      "phrase": "DEW KNOTT JUDGE A BOOK BUY ITS COVER",
+      "phrase": "ABE ODD HULL LUCK OAK",
       "choices": [
-        "Do not judge a book by its cover",
-        "Read between the lines",
-        "Never judge too quickly",
-        "Looks can be deceiving"
+        "A bottle of Coke",
+        "A cup of coffee",
+        "A glass of water",
+        "A can of pop"
       ],
       "correct_index": 0,
-      "answer_display": "Do not judge a book by its cover"
+      "answer_display": "A bottle of Coke"
     },
     {
       "id": "regular-018",
       "difficulty": "hard",
-      "phrase": "EWE CANT HAVE YORE CAKE AN DEET IT TWO",
+      "phrase": "ACHE LAWN INN THUD ARK",
       "choices": [
-        "The icing on the cake",
-        "You can't have your cake and eat it too",
-        "You cannot win them all",
-        "A piece of cake"
+        "A walk in the park",
+        "Alone in the dark",
+        "A light in the dark",
+        "A night in the woods"
       ],
       "correct_index": 1,
-      "answer_display": "You can't have your cake and eat it too"
+      "answer_display": "Alone in the dark"
     },
     {
       "id": "regular-019",
       "difficulty": "hard",
-      "phrase": "THE PROOF IS SIN THE PUT DING",
+      "phrase": "UH CHI PUFF THUD OLD BLAWK",
       "choices": [
-        "The writing is on the wall",
-        "A taste of your own medicine",
-        "The proof is in the pudding",
-        "A recipe for disaster"
+        "The apple of my eye",
+        "Cut from the same cloth",
+        "A chip off the old block",
+        "A piece of the puzzle"
       ],
       "correct_index": 2,
-      "answer_display": "The proof is in the pudding"
+      "answer_display": "A chip off the old block"
     },
     {
       "id": "regular-020",
       "difficulty": "hard",
-      "phrase": "EWE ARE BARK KING UP THE RON TREE",
+      "phrase": "THUD EVIL SIN THUD EE TAILS",
       "choices": [
-        "You are looking in the wrong place",
-        "The wrong end of the stick",
-        "Going out on a limb",
-        "You're barking up the wrong tree"
+        "The proof is in the pudding",
+        "The plot thickens",
+        "The devil made me do it",
+        "The devil's in the details"
       ],
       "correct_index": 3,
-      "answer_display": "You're barking up the wrong tree"
+      "answer_display": "The devil's in the details"
     },
     {
       "id": "regular-021",
       "difficulty": "hard",
-      "phrase": "A PENNY FOUR YORE THAWTS",
+      "phrase": "FISH OW TUV WAD HER",
       "choices": [
-        "A penny for your thoughts",
-        "A mind of your own",
-        "A penny saved is a penny earned",
-        "What is on your mind?"
+        "Fish out of water",
+        "A drop in the ocean",
+        "Like a fish in the sea",
+        "Swimming upstream"
       ],
       "correct_index": 0,
-      "answer_display": "A penny for your thoughts"
+      "answer_display": "Fish out of water"
     },
     {
       "id": "regular-022",
       "difficulty": "hard",
-      "phrase": "AISLE TAKE IT WITH A GRAIN OF SALT",
+      "phrase": "WILE DGOOZE CHAYSS",
       "choices": [
-        "Take it with a pinch of doubt",
-        "I'll take it with a grain of salt",
-        "Add insult to injury",
-        "Take my word for it"
+        "A scavenger hunt",
+        "Wild goose chase",
+        "A wild ride",
+        "A fox hunt"
       ],
       "correct_index": 1,
-      "answer_display": "I'll take it with a grain of salt"
+      "answer_display": "Wild goose chase"
     },
     {
       "id": "regular-023",
       "difficulty": "hard",
-      "phrase": "EYE HAVE A BONE TWO PICK WITH YEW",
+      "phrase": "AWL UFF US UDD IN",
       "choices": [
-        "A chip on my shoulder",
-        "Something to get off my chest",
-        "I have a bone to pick with you",
-        "Picking a fight"
+        "Out of nowhere",
+        "All at once",
+        "All of a sudden",
+        "In the blink of an eye"
       ],
       "correct_index": 2,
-      "answer_display": "I have a bone to pick with you"
+      "answer_display": "All of a sudden"
     },
     {
       "id": "regular-024",
       "difficulty": "hard",
-      "phrase": "BEE TWEEN UH ROCK END UH HARD PLACE",
+      "phrase": "THUR ZNOH PLACE LIE COMB",
       "choices": [
-        "Stuck in the middle",
-        "Caught between two worlds",
-        "Up against the wall",
-        "Between a rock and a hard place"
+        "Home sweet home",
+        "A place in the sun",
+        "Home is where the heart is",
+        "There's no place like home"
       ],
       "correct_index": 3,
-      "answer_display": "Between a rock and a hard place"
+      "answer_display": "There's no place like home"
     }
   ],
   "adult": [
     {
       "id": "adult-001",
       "difficulty": "easy",
-      "phrase": "NAWT SAYF FER WERK",
+      "phrase": "WON NIGHTS TANNED",
       "choices": [
-        "Not safe for work",
-        "Office romance",
-        "Working after hours",
-        "Business before pleasure"
+        "One night stand",
+        "A blind date",
+        "A night on the town",
+        "A double date"
       ],
       "correct_index": 0,
-      "answer_display": "Not safe for work"
+      "answer_display": "One night stand"
     },
     {
       "id": "adult-002",
       "difficulty": "easy",
-      "phrase": "CLOTH THING OP SHUN ALL",
+      "phrase": "WHY NUN DINE",
       "choices": [
-        "Dressed to impress",
-        "Clothing optional",
-        "Less is more",
-        "Come as you are"
+        "Dinner for two",
+        "Wine and dine",
+        "A night out",
+        "Dinner and a movie"
       ],
       "correct_index": 1,
-      "answer_display": "Clothing optional"
+      "answer_display": "Wine and dine"
     },
     {
       "id": "adult-003",
       "difficulty": "easy",
-      "phrase": "A ROW MAN TICK RON DAY VOO",
+      "phrase": "HAP PEA YOW ER",
       "choices": [
-        "A secret admirer",
-        "A blind date",
-        "A romantic rendezvous",
-        "An unexpected reunion"
+        "Closing time",
+        "Last call",
+        "Happy hour",
+        "Cocktail hour"
       ],
       "correct_index": 2,
-      "answer_display": "A romantic rendezvous"
+      "answer_display": "Happy hour"
     },
     {
       "id": "adult-004",
       "difficulty": "easy",
-      "phrase": "LEAVE WING LITTLE TWO THE IMAGE IN NATION",
+      "phrase": "WAH KUFF SHAYM",
       "choices": [
-        "A revealing outfit",
-        "More than meets the eye",
-        "Keeping them guessing",
-        "Leaving little to the imagination"
+        "A long walk home",
+        "Morning commute",
+        "A guilty conscience",
+        "Walk of shame"
       ],
       "correct_index": 3,
-      "answer_display": "Leaving little to the imagination"
+      "answer_display": "Walk of shame"
     },
     {
       "id": "adult-005",
       "difficulty": "easy",
-      "phrase": "NO STRINGS UH TACHED",
+      "phrase": "MISS TUR RITE",
+      "choices": [
+        "Mister Right",
+        "Prince Charming",
+        "Mr. Wrong",
+        "Perfect match"
+      ],
+      "correct_index": 0,
+      "answer_display": "Mister Right"
+    },
+    {
+      "id": "adult-006",
+      "difficulty": "easy",
+      "phrase": "BLIND ATE",
+      "choices": [
+        "Speed dating",
+        "Blind date",
+        "Double date",
+        "Date night"
+      ],
+      "correct_index": 1,
+      "answer_display": "Blind date"
+    },
+    {
+      "id": "adult-007",
+      "difficulty": "easy",
+      "phrase": "DUR TEA MINE DID",
+      "choices": [
+        "Absent minded",
+        "Open minded",
+        "Dirty minded",
+        "Like minded"
+      ],
+      "correct_index": 2,
+      "answer_display": "Dirty minded"
+    },
+    {
+      "id": "adult-008",
+      "difficulty": "easy",
+      "phrase": "DUB ULL TRUB ULL",
+      "choices": [
+        "Twice as nice",
+        "Double date",
+        "Two of a kind",
+        "Double trouble"
+      ],
+      "correct_index": 3,
+      "answer_display": "Double trouble"
+    },
+    {
+      "id": "adult-009",
+      "difficulty": "medium",
+      "phrase": "NOSE TRINGS UH TATCHED",
       "choices": [
         "No strings attached",
         "Friends with benefits",
-        "An open relationship",
-        "No commitments"
+        "Tying the knot",
+        "Keeping it casual"
       ],
       "correct_index": 0,
       "answer_display": "No strings attached"
     },
     {
-      "id": "adult-006",
-      "difficulty": "easy",
-      "phrase": "KEEP PING IT CASH EWE ALL",
-      "choices": [
-        "Playing hard to get",
-        "Keeping it casual",
-        "Keeping your options open",
-        "Taking things slowly"
-      ],
-      "correct_index": 1,
-      "answer_display": "Keeping it casual"
-    },
-    {
-      "id": "adult-007",
-      "difficulty": "easy",
-      "phrase": "IN YORE BIRTH DAY SOOT",
-      "choices": [
-        "Dressed for the occasion",
-        "A surprise birthday party",
-        "In your birthday suit",
-        "Nothing to wear"
-      ],
-      "correct_index": 2,
-      "answer_display": "In your birthday suit"
-    },
-    {
-      "id": "adult-008",
-      "difficulty": "easy",
-      "phrase": "EWE HAD ME AT HELLO",
-      "choices": [
-        "Love at first sight",
-        "Making the first move",
-        "A charming introduction",
-        "You had me at hello"
-      ],
-      "correct_index": 3,
-      "answer_display": "You had me at hello"
-    },
-    {
-      "id": "adult-009",
-      "difficulty": "medium",
-      "phrase": "THE MORNING AFTER THE KNIGHT BEE FOUR",
-      "choices": [
-        "The morning after the night before",
-        "A night to remember",
-        "Sleeping it off",
-        "The walk of shame"
-      ],
-      "correct_index": 0,
-      "answer_display": "The morning after the night before"
-    },
-    {
       "id": "adult-010",
       "difficulty": "medium",
-      "phrase": "FRENS WIT BEN UH FITS",
+      "phrase": "OFF THUD EEP END",
       "choices": [
-        "No strings attached",
-        "Friends with benefits",
-        "Just good friends",
-        "A complicated relationship"
+        "Over the edge",
+        "Off the deep end",
+        "In over my head",
+        "Out of my mind"
       ],
       "correct_index": 1,
-      "answer_display": "Friends with benefits"
+      "answer_display": "Off the deep end"
     },
     {
       "id": "adult-011",
       "difficulty": "medium",
-      "phrase": "EYE ONLY HAVE EYES FOUR YEW",
+      "phrase": "SHAH TIN THUD ARK",
       "choices": [
-        "Love at first sight",
-        "You caught my eye",
-        "I only have eyes for you",
-        "A wandering eye"
+        "One last chance",
+        "A shot of whiskey",
+        "Shot in the dark",
+        "A stab in the dark"
       ],
       "correct_index": 2,
-      "answer_display": "I only have eyes for you"
+      "answer_display": "Shot in the dark"
     },
     {
       "id": "adult-012",
       "difficulty": "medium",
-      "phrase": "LOVE AT FURST SWIPE",
+      "phrase": "DUR TEA LIT TUL SEE CRIT",
       "choices": [
-        "Love at first sight",
-        "A perfect match",
-        "Swipe right for romance",
-        "Love at first swipe"
+        "Hidden agenda",
+        "Open secret",
+        "Little white lie",
+        "Dirty little secret"
       ],
       "correct_index": 3,
-      "answer_display": "Love at first swipe"
+      "answer_display": "Dirty little secret"
     },
     {
       "id": "adult-013",
       "difficulty": "medium",
-      "phrase": "KISS END DONT TELL",
+      "phrase": "JUS TUB EE TWEE NUSS",
       "choices": [
-        "Kiss and don't tell",
-        "Kiss and make up",
-        "A stolen kiss",
-        "A secret romance"
+        "Just between us",
+        "Keep it quiet",
+        "Between the lines",
+        "Just the two of us"
       ],
       "correct_index": 0,
-      "answer_display": "Kiss and don't tell"
+      "answer_display": "Just between us"
     },
     {
       "id": "adult-014",
       "difficulty": "medium",
-      "phrase": "THE BIRDS END THE BEES",
+      "phrase": "BAD DIN FLU ENTS",
       "choices": [
-        "A little bird told me",
-        "The birds and the bees",
-        "Nature takes its course",
-        "The facts of life"
+        "Bad intentions",
+        "Bad influence",
+        "Poor judgment",
+        "Bad company"
       ],
       "correct_index": 1,
-      "answer_display": "The birds and the bees"
+      "answer_display": "Bad influence"
     },
     {
       "id": "adult-015",
       "difficulty": "medium",
-      "phrase": "GET TING LUCK KEY TWO KNIGHT",
+      "phrase": "SHE'S TOLL MY HART",
       "choices": [
-        "A lucky streak",
-        "A night on the town",
-        "Getting lucky tonight",
-        "Feeling lucky in love"
+        "She broke my heart",
+        "She took my breath away",
+        "She stole my heart",
+        "She caught my eye"
       ],
       "correct_index": 2,
-      "answer_display": "Getting lucky tonight"
+      "answer_display": "She stole my heart"
     },
     {
       "id": "adult-016",
       "difficulty": "medium",
-      "phrase": "MAKE KING OUT IN THE BACK SEAT",
+      "phrase": "FLUR TWITH DANE JUR",
       "choices": [
-        "A late-night drive",
-        "Parking after dark",
-        "A romantic joyride",
-        "Making out in the back seat"
+        "Playing with fire",
+        "Tempting fate",
+        "Dancing with danger",
+        "Flirt with danger"
       ],
       "correct_index": 3,
-      "answer_display": "Making out in the back seat"
+      "answer_display": "Flirt with danger"
     },
     {
       "id": "adult-017",
       "difficulty": "hard",
-      "phrase": "KAWT WITH YORE PANTS DOWN",
+      "phrase": "THUD BURR DZEN THUD BEEZ",
+      "choices": [
+        "The birds and the bees",
+        "The facts of life",
+        "The birds of paradise",
+        "Love is in the air"
+      ],
+      "correct_index": 0,
+      "answer_display": "The birds and the bees"
+    },
+    {
+      "id": "adult-018",
+      "difficulty": "hard",
+      "phrase": "BUT HER FLIES IN MICE TUM UCK",
+      "choices": [
+        "A sinking feeling",
+        "Butterflies in my stomach",
+        "Love at first sight",
+        "A lump in my throat"
+      ],
+      "correct_index": 1,
+      "answer_display": "Butterflies in my stomach"
+    },
+    {
+      "id": "adult-019",
+      "difficulty": "hard",
+      "phrase": "LETS GEH TOW TUV HEAR",
+      "choices": [
+        "Let the good times roll",
+        "Let us go home",
+        "Let's get out of here",
+        "Let's call it a night"
+      ],
+      "correct_index": 2,
+      "answer_display": "Let's get out of here"
+    },
+    {
+      "id": "adult-020",
+      "difficulty": "hard",
+      "phrase": "PLAY IN HART OO GET",
+      "choices": [
+        "Playing it cool",
+        "Hard to impress",
+        "Keeping it casual",
+        "Playing hard to get"
+      ],
+      "correct_index": 3,
+      "answer_display": "Playing hard to get"
+    },
+    {
+      "id": "adult-021",
+      "difficulty": "hard",
+      "phrase": "KAWT WITCH YER PAN TS DOUN",
       "choices": [
         "Caught with your pants down",
-        "Caught red-handed",
-        "In a compromising position",
-        "Busted in the act"
+        "Caught in the act",
+        "Caught red handed",
+        "Caught off guard"
       ],
       "correct_index": 0,
       "answer_display": "Caught with your pants down"
     },
     {
-      "id": "adult-018",
-      "difficulty": "hard",
-      "phrase": "WATT HAPPENS IN VAY GUS STAYS IN VAY GUS",
-      "choices": [
-        "A weekend to remember",
-        "What happens in Vegas stays in Vegas",
-        "Secrets of the city",
-        "Never tell a soul"
-      ],
-      "correct_index": 1,
-      "answer_display": "What happens in Vegas stays in Vegas"
-    },
-    {
-      "id": "adult-019",
-      "difficulty": "hard",
-      "phrase": "LET TING YOUR EYES DEW THE TALK KING",
-      "choices": [
-        "Making eye contact",
-        "A look that says it all",
-        "Letting your eyes do the talking",
-        "Love at first sight"
-      ],
-      "correct_index": 2,
-      "answer_display": "Letting your eyes do the talking"
-    },
-    {
-      "id": "adult-020",
-      "difficulty": "hard",
-      "phrase": "HAV ING SECOND THAWTS ABOUT THE FIRST KISS",
-      "choices": [
-        "Getting cold feet",
-        "Love at first sight",
-        "Kiss and make up",
-        "Having second thoughts about the first kiss"
-      ],
-      "correct_index": 3,
-      "answer_display": "Having second thoughts about the first kiss"
-    },
-    {
-      "id": "adult-021",
-      "difficulty": "hard",
-      "phrase": "TAKE KING IT TWO THE NECKS LEV ALL",
-      "choices": [
-        "Taking it to the next level",
-        "Getting serious",
-        "Moving too fast",
-        "Taking the plunge"
-      ],
-      "correct_index": 0,
-      "answer_display": "Taking it to the next level"
-    },
-    {
       "id": "adult-022",
       "difficulty": "hard",
-      "phrase": "THUH WALK UV SHAY M",
+      "phrase": "THUD MOUR NING AFF TUR THUD NIGH T BEE FOUR",
       "choices": [
-        "A late-night stroll",
-        "The walk of shame",
-        "A guilty conscience",
-        "The morning after"
+        "A night to remember",
+        "The morning after the night before",
+        "The day after tomorrow",
+        "One day at a time"
       ],
       "correct_index": 1,
-      "answer_display": "The walk of shame"
+      "answer_display": "The morning after the night before"
     },
     {
       "id": "adult-023",
       "difficulty": "hard",
-      "phrase": "EYE WISH EWE WERE HERE",
+      "phrase": "LUH VAT FUR STSITE",
       "choices": [
-        "I miss you already",
-        "Wishful thinking",
-        "I wish you were here",
-        "A long-distance romance"
+        "Love at first swipe",
+        "A match made in heaven",
+        "Love at first sight",
+        "Head over heels"
       ],
       "correct_index": 2,
-      "answer_display": "I wish you were here"
+      "answer_display": "Love at first sight"
     },
     {
       "id": "adult-024",
       "difficulty": "hard",
-      "phrase": "A LATE KNIGHT BOOT EEK AWL",
+      "phrase": "THUD EVIL MAYD MEE DOO WIT",
       "choices": [
-        "A midnight rendezvous",
-        "An unexpected visitor",
-        "Calling it a night",
-        "A late-night booty call"
+        "I could not resist",
+        "The devil is in the details",
+        "I did it my way",
+        "The devil made me do it"
       ],
       "correct_index": 3,
-      "answer_display": "A late-night booty call"
+      "answer_display": "The devil made me do it"
     }
   ]
 }
