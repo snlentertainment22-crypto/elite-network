@@ -124,7 +124,7 @@ def apply(path,rows,font_path,categories_only=False):
             warnings.append(f'{slot} {role}: unsupported/shared font; unchanged');continue
         w=o['SlideItem+m_width'];h=o['SlideItem+m_height'];indent=max(0,o.get('TextItem+m_indent',0),o.get('_labelsize',0) if role.startswith('answer') else 0)
         if role=='category':
-            result=fit(text,(w-indent)*.94,h*.94,font_path,65,scale=1.15,category=True)
+            result=fit(text,(w-indent)*.94,h*.94,font_path,70,scale=1.15,category=True)
         elif role=='question' and slot!='R4Q6':
             # December 14 calibration: median manual increase 20.8%;
             # use 15% and a 62pt ceiling to leave a margin for remaining large text.
