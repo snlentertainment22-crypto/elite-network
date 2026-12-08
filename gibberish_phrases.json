@@ -1,632 +1,632 @@
 {
   "version": 5,
-  "note": "December 2, 2026: refreshed phonetic word boundaries; 24 regular and 24 After Dark, eight per difficulty tier. Preserve version 4 ID and tier mapping. Editorial candidates for spoken playtesting.",
+  "note": "December 8, 2026: both banks replaced.",
   "regular": [
     {
-      "id": "regular-001",
-      "difficulty": "easy",
-      "phrase": "FUR STAYED",
-      "choices": [
-        "First aid",
-        "Fire escape",
-        "First place",
-        "Safety net"
-      ],
-      "correct_index": 0,
-      "answer_display": "First aid"
-    },
-    {
-      "id": "regular-002",
-      "difficulty": "easy",
-      "phrase": "WEIGH TIN GROOM",
-      "choices": [
-        "Living room",
-        "Waiting room",
-        "Train station",
-        "Wedding hall"
-      ],
-      "correct_index": 1,
-      "answer_display": "Waiting room"
-    },
-    {
-      "id": "regular-003",
-      "difficulty": "easy",
-      "phrase": "PAY PERT RAIL",
-      "choices": [
-        "Paper route",
-        "Trail mix",
-        "Paper trail",
-        "Paper plane"
-      ],
-      "correct_index": 2,
-      "answer_display": "Paper trail"
-    },
-    {
-      "id": "regular-004",
-      "difficulty": "easy",
-      "phrase": "EYE MULL EARS",
-      "choices": [
-        "I hear you",
-        "Keep listening",
-        "All eyes on me",
-        "I'm all ears"
-      ],
-      "correct_index": 3,
-      "answer_display": "I'm all ears"
-    },
-    {
-      "id": "regular-005",
-      "difficulty": "easy",
-      "phrase": "FAIR ISS WEAL",
-      "choices": [
-        "Ferris wheel",
-        "Roller coaster",
-        "Carousel",
-        "Driving wheel"
-      ],
-      "correct_index": 0,
-      "answer_display": "Ferris wheel"
-    },
-    {
-      "id": "regular-006",
+      "id": "regular-dec08-001",
       "difficulty": "easy",
       "phrase": "FUR TUNE TELL HER",
       "choices": [
-        "Mind reader",
         "Fortune teller",
-        "Lucky charm",
-        "Crystal ball"
+        "Crystal ball",
+        "A lucky charm",
+        "A fairy tale"
       ],
-      "correct_index": 1,
+      "correct_index": 0,
       "answer_display": "Fortune teller"
     },
     {
-      "id": "regular-007",
+      "id": "regular-dec08-002",
       "difficulty": "easy",
-      "phrase": "SEA CRIT UH GENT",
+      "phrase": "HIGH WIPER TROLL",
       "choices": [
-        "Double agent",
-        "Private detective",
-        "Secret agent",
-        "Undercover cop"
-      ],
-      "correct_index": 2,
-      "answer_display": "Secret agent"
-    },
-    {
-      "id": "regular-008",
-      "difficulty": "easy",
-      "phrase": "PEP PURR OWN EE",
-      "choices": [
-        "Salami",
-        "Mozzarella",
-        "Paparazzi",
-        "Pepperoni"
-      ],
-      "correct_index": 3,
-      "answer_display": "Pepperoni"
-    },
-    {
-      "id": "regular-009",
-      "difficulty": "medium",
-      "phrase": "WRECK HUG NIZE",
-      "choices": [
-        "Recognize",
-        "Remember",
-        "Realize",
-        "Reconsider"
-      ],
-      "correct_index": 0,
-      "answer_display": "Recognize"
-    },
-    {
-      "id": "regular-010",
-      "difficulty": "medium",
-      "phrase": "THUG RATE DUH BAIT",
-      "choices": [
-        "The great escape",
-        "The great debate",
-        "The big question",
-        "The final decision"
+        "Traffic report",
+        "Highway patrol",
+        "Police station",
+        "Road construction"
       ],
       "correct_index": 1,
-      "answer_display": "The great debate"
+      "answer_display": "Highway patrol"
     },
     {
-      "id": "regular-011",
-      "difficulty": "medium",
-      "phrase": "OW TUV THUD BLEW",
+      "id": "regular-dec08-003",
+      "difficulty": "easy",
+      "phrase": "PEA SANK WHITE",
       "choices": [
-        "Into the unknown",
-        "Out of sight",
-        "Out of the blue",
-        "Over the moon"
+        "A peaceful night",
+        "Silence is golden",
+        "Peace and quiet",
+        "Take a break"
       ],
       "correct_index": 2,
-      "answer_display": "Out of the blue"
+      "answer_display": "Peace and quiet"
     },
     {
-      "id": "regular-012",
-      "difficulty": "medium",
-      "phrase": "NECK STUB KIN",
+      "id": "regular-dec08-004",
+      "difficulty": "easy",
+      "phrase": "THUD ORE BELL",
       "choices": [
-        "Nearest neighbor",
-        "Family tree",
-        "Best friend",
-        "Next of kin"
+        "The doorway",
+        "A dinner bell",
+        "The telephone",
+        "The doorbell"
       ],
       "correct_index": 3,
-      "answer_display": "Next of kin"
+      "answer_display": "The doorbell"
     },
     {
-      "id": "regular-013",
-      "difficulty": "medium",
-      "phrase": "YOO NIGH TEDS TATES",
+      "id": "regular-dec08-005",
+      "difficulty": "easy",
+      "phrase": "ACHE ROW BAT",
       "choices": [
-        "United States",
-        "United Nations",
-        "United Kingdom",
-        "State of the union"
+        "Acrobat",
+        "Gymnast",
+        "A trapeze artist",
+        "A tightrope walker"
       ],
       "correct_index": 0,
-      "answer_display": "United States"
+      "answer_display": "Acrobat"
     },
     {
-      "id": "regular-014",
-      "difficulty": "medium",
-      "phrase": "HAUL UHF AIM",
+      "id": "regular-dec08-006",
+      "difficulty": "easy",
+      "phrase": "SAND TACK LAWS",
       "choices": [
-        "Wall of fame",
-        "Hall of fame",
-        "Walk of fame",
-        "Claim to fame"
+        "Christmas Eve",
+        "Santa Claus",
+        "Snowman",
+        "Christmas carols"
       ],
       "correct_index": 1,
-      "answer_display": "Hall of fame"
+      "answer_display": "Santa Claus"
     },
     {
-      "id": "regular-015",
-      "difficulty": "medium",
-      "phrase": "SIGH LENT TREAT MINT",
+      "id": "regular-dec08-007",
+      "difficulty": "easy",
+      "phrase": "THICK ITCH IN TAY BULL",
       "choices": [
-        "Cold shoulder",
-        "Quiet time",
-        "Silent treatment",
-        "A secret message"
+        "The dinner plate",
+        "The kitchen sink",
+        "The kitchen table",
+        "The dining room"
       ],
       "correct_index": 2,
-      "answer_display": "Silent treatment"
+      "answer_display": "The kitchen table"
     },
     {
-      "id": "regular-016",
-      "difficulty": "medium",
-      "phrase": "THUD EYE IZ KAST",
+      "id": "regular-dec08-008",
+      "difficulty": "easy",
+      "phrase": "NOSE TRAD DUMB US",
       "choices": [
-        "The price is right",
-        "The ice is cracked",
-        "The game is over",
-        "The die is cast"
+        "Socrates",
+        "Aristotle",
+        "Pythagoras",
+        "Nostradamus"
       ],
       "correct_index": 3,
-      "answer_display": "The die is cast"
+      "answer_display": "Nostradamus"
     },
     {
-      "id": "regular-017",
+      "id": "regular-dec08-009",
+      "difficulty": "medium",
+      "phrase": "UH BOW LUV CHAIR EASE",
+      "choices": [
+        "A bowl of cherries",
+        "A bunch of grapes",
+        "A basket of apples",
+        "A jar of berries"
+      ],
+      "correct_index": 0,
+      "answer_display": "A bowl of cherries"
+    },
+    {
+      "id": "regular-dec08-010",
+      "difficulty": "medium",
+      "phrase": "HOUR DAY LIBRA HEAD",
+      "choices": [
+        "A loaf of bread",
+        "Our daily bread",
+        "Every single day",
+        "Bread and butter"
+      ],
+      "correct_index": 1,
+      "answer_display": "Our daily bread"
+    },
+    {
+      "id": "regular-dec08-011",
+      "difficulty": "medium",
+      "phrase": "PANE TREE MOO FUR",
+      "choices": [
+        "Stain remover",
+        "Paint thinner",
+        "Paint remover",
+        "Furniture polish"
+      ],
+      "correct_index": 2,
+      "answer_display": "Paint remover"
+    },
+    {
+      "id": "regular-dec08-012",
+      "difficulty": "medium",
+      "phrase": "US MOW CALL ARM",
+      "choices": [
+        "A burglar alarm",
+        "A fire drill",
+        "A smoke machine",
+        "A smoke alarm"
+      ],
+      "correct_index": 3,
+      "answer_display": "A smoke alarm"
+    },
+    {
+      "id": "regular-dec08-013",
+      "difficulty": "medium",
+      "phrase": "RAYS HERB LAIDS",
+      "choices": [
+        "Razor blades",
+        "Shaving cream",
+        "A pocketknife",
+        "A pair of scissors"
+      ],
+      "correct_index": 0,
+      "answer_display": "Razor blades"
+    },
+    {
+      "id": "regular-dec08-014",
+      "difficulty": "medium",
+      "phrase": "APE HE STREET HE",
+      "choices": [
+        "A formal agreement",
+        "A peace treaty",
+        "A ceasefire",
+        "A trade agreement"
+      ],
+      "correct_index": 1,
+      "answer_display": "A peace treaty"
+    },
+    {
+      "id": "regular-dec08-015",
+      "difficulty": "medium",
+      "phrase": "FUR STINGS VERSED",
+      "choices": [
+        "Last but not least",
+        "One step at a time",
+        "First things first",
+        "The first in line"
+      ],
+      "correct_index": 2,
+      "answer_display": "First things first"
+    },
+    {
+      "id": "regular-dec08-016",
+      "difficulty": "medium",
+      "phrase": "EAST HERB UN KNEE",
+      "choices": [
+        "Santa Claus",
+        "Tooth fairy",
+        "Snow angel",
+        "Easter bunny"
+      ],
+      "correct_index": 3,
+      "answer_display": "Easter bunny"
+    },
+    {
+      "id": "regular-dec08-017",
       "difficulty": "hard",
       "phrase": "ABE ODD HULL LUCK OAK",
       "choices": [
         "A bottle of Coke",
+        "A can of soda",
         "A cup of coffee",
-        "A glass of water",
-        "A can of pop"
+        "A glass of milk"
       ],
       "correct_index": 0,
       "answer_display": "A bottle of Coke"
     },
     {
-      "id": "regular-018",
+      "id": "regular-dec08-018",
       "difficulty": "hard",
-      "phrase": "ACHE LAWN INN THUD ARK",
+      "phrase": "WARES MIGHTY CERT",
       "choices": [
-        "A walk in the park",
-        "Alone in the dark",
-        "A light in the dark",
-        "A night in the woods"
+        "Where's my coat?",
+        "Where's my T-shirt?",
+        "Where are my shoes?",
+        "Where is my hat?"
       ],
       "correct_index": 1,
-      "answer_display": "Alone in the dark"
+      "answer_display": "Where's my T-shirt?"
     },
     {
-      "id": "regular-019",
+      "id": "regular-dec08-019",
       "difficulty": "hard",
-      "phrase": "UH CHI PUFF THUD OLD BLAWK",
+      "phrase": "ACHE RIM IN ALL LAW YER",
       "choices": [
-        "The apple of my eye",
-        "Cut from the same cloth",
-        "A chip off the old block",
-        "A piece of the puzzle"
+        "A court reporter",
+        "A criminal detective",
+        "A criminal lawyer",
+        "A legal adviser"
       ],
       "correct_index": 2,
-      "answer_display": "A chip off the old block"
+      "answer_display": "A criminal lawyer"
     },
     {
-      "id": "regular-020",
+      "id": "regular-dec08-020",
       "difficulty": "hard",
-      "phrase": "THUD EVIL SIN THUD EE TAILS",
+      "phrase": "UH TELL AV ISH UNK UH MUR SHUL",
       "choices": [
-        "The proof is in the pudding",
-        "The plot thickens",
-        "The devil made me do it",
-        "The devil's in the details"
+        "A television interview",
+        "A radio announcement",
+        "A movie trailer",
+        "A television commercial"
       ],
       "correct_index": 3,
-      "answer_display": "The devil's in the details"
+      "answer_display": "A television commercial"
     },
     {
-      "id": "regular-021",
+      "id": "regular-dec08-021",
       "difficulty": "hard",
-      "phrase": "FISH OW TUV WAD HER",
+      "phrase": "SEA GRIT TAN MIRE HER",
       "choices": [
-        "Fish out of water",
-        "A drop in the ocean",
-        "Like a fish in the sea",
-        "Swimming upstream"
+        "Secret admirer",
+        "A mystery guest",
+        "A lifelong friend",
+        "A hidden talent"
       ],
       "correct_index": 0,
-      "answer_display": "Fish out of water"
+      "answer_display": "Secret admirer"
     },
     {
-      "id": "regular-022",
+      "id": "regular-dec08-022",
       "difficulty": "hard",
-      "phrase": "WILE DGOOZE CHAYSS",
+      "phrase": "THUH HALL OAF AIM",
       "choices": [
-        "A scavenger hunt",
-        "Wild goose chase",
-        "A wild ride",
-        "A fox hunt"
+        "The wall of honor",
+        "The Hall of Fame",
+        "The trophy room",
+        "The history museum"
       ],
       "correct_index": 1,
-      "answer_display": "Wild goose chase"
+      "answer_display": "The Hall of Fame"
     },
     {
-      "id": "regular-023",
+      "id": "regular-dec08-023",
       "difficulty": "hard",
-      "phrase": "AWL UFF US UDD IN",
+      "phrase": "ACHE RUSE HIP PASS IN JAR",
       "choices": [
-        "Out of nowhere",
-        "All at once",
-        "All of a sudden",
-        "In the blink of an eye"
+        "A travel agent",
+        "A ship captain",
+        "A cruise ship passenger",
+        "An airline passenger"
       ],
       "correct_index": 2,
-      "answer_display": "All of a sudden"
+      "answer_display": "A cruise ship passenger"
     },
     {
-      "id": "regular-024",
+      "id": "regular-dec08-024",
       "difficulty": "hard",
-      "phrase": "THUR ZNOH PLACE LIE COMB",
+      "phrase": "THEE RARE VIEW MEER HER",
       "choices": [
-        "Home sweet home",
-        "A place in the sun",
-        "Home is where the heart is",
-        "There's no place like home"
+        "The windshield",
+        "The side window",
+        "The dashboard",
+        "The rearview mirror"
       ],
       "correct_index": 3,
-      "answer_display": "There's no place like home"
+      "answer_display": "The rearview mirror"
     }
   ],
   "adult": [
     {
-      "id": "adult-001",
+      "id": "adult-dec08-001",
       "difficulty": "easy",
-      "phrase": "WON NIGHTS TANNED",
+      "phrase": "UH NUT HER ROW UND",
       "choices": [
-        "One night stand",
-        "A blind date",
-        "A night on the town",
-        "A double date"
+        "Another round",
+        "Last call",
+        "One more minute",
+        "A final toast"
       ],
       "correct_index": 0,
-      "answer_display": "One night stand"
+      "answer_display": "Another round"
     },
     {
-      "id": "adult-002",
+      "id": "adult-dec08-002",
       "difficulty": "easy",
-      "phrase": "WHY NUN DINE",
+      "phrase": "WHY NAND DYNE",
       "choices": [
-        "Dinner for two",
+        "Dinner and dancing",
         "Wine and dine",
-        "A night out",
-        "Dinner and a movie"
+        "A romantic evening",
+        "Beer and pizza"
       ],
       "correct_index": 1,
       "answer_display": "Wine and dine"
     },
     {
-      "id": "adult-003",
+      "id": "adult-dec08-003",
       "difficulty": "easy",
-      "phrase": "HAP PEA YOW ER",
+      "phrase": "BAH DUM ZUP",
       "choices": [
-        "Closing time",
+        "Cheers to you",
+        "Drink responsibly",
+        "Bottoms up",
+        "Raise your glass"
+      ],
+      "correct_index": 2,
+      "answer_display": "Bottoms up"
+    },
+    {
+      "id": "adult-dec08-004",
+      "difficulty": "easy",
+      "phrase": "BIR GAW GULLS",
+      "choices": [
+        "Reading glasses",
+        "A blurry memory",
+        "Rose-colored glasses",
+        "Beer goggles"
+      ],
+      "correct_index": 3,
+      "answer_display": "Beer goggles"
+    },
+    {
+      "id": "adult-dec08-005",
+      "difficulty": "easy",
+      "phrase": "GED UH RUME",
+      "choices": [
+        "Get a room",
+        "Get a drink",
+        "Take a seat",
+        "Go outside"
+      ],
+      "correct_index": 0,
+      "answer_display": "Get a room"
+    },
+    {
+      "id": "adult-dec08-006",
+      "difficulty": "easy",
+      "phrase": "TY WUN NON",
+      "choices": [
+        "Call it a night",
+        "Tie one on",
+        "Put a ring on it",
+        "Make a toast"
+      ],
+      "correct_index": 1,
+      "answer_display": "Tie one on"
+    },
+    {
+      "id": "adult-dec08-007",
+      "difficulty": "easy",
+      "phrase": "HAP PEE YOW ER",
+      "choices": [
         "Last call",
+        "A night out",
         "Happy hour",
-        "Cocktail hour"
+        "Closing time"
       ],
       "correct_index": 2,
       "answer_display": "Happy hour"
     },
     {
-      "id": "adult-004",
+      "id": "adult-dec08-008",
       "difficulty": "easy",
-      "phrase": "WAH KUFF SHAYM",
+      "phrase": "WETCH YORE WISS TULL",
       "choices": [
-        "A long walk home",
-        "Morning commute",
-        "A guilty conscience",
-        "Walk of shame"
+        "Whet your appetite",
+        "Raise your spirits",
+        "Clear your throat",
+        "Wet your whistle"
       ],
       "correct_index": 3,
-      "answer_display": "Walk of shame"
+      "answer_display": "Wet your whistle"
     },
     {
-      "id": "adult-005",
-      "difficulty": "easy",
-      "phrase": "MISS TUR RITE",
+      "id": "adult-dec08-009",
+      "difficulty": "medium",
+      "phrase": "DUB BULL ON TAWN DRUH",
       "choices": [
-        "Mister Right",
-        "Prince Charming",
-        "Mr. Wrong",
-        "Perfect match"
+        "Double entendre",
+        "A Freudian slip",
+        "A dirty joke",
+        "A figure of speech"
       ],
       "correct_index": 0,
-      "answer_display": "Mister Right"
+      "answer_display": "Double entendre"
     },
     {
-      "id": "adult-006",
-      "difficulty": "easy",
-      "phrase": "BLIND ATE",
-      "choices": [
-        "Speed dating",
-        "Blind date",
-        "Double date",
-        "Date night"
-      ],
-      "correct_index": 1,
-      "answer_display": "Blind date"
-    },
-    {
-      "id": "adult-007",
-      "difficulty": "easy",
-      "phrase": "DUR TEA MINE DID",
-      "choices": [
-        "Absent minded",
-        "Open minded",
-        "Dirty minded",
-        "Like minded"
-      ],
-      "correct_index": 2,
-      "answer_display": "Dirty minded"
-    },
-    {
-      "id": "adult-008",
-      "difficulty": "easy",
-      "phrase": "DUB ULL TRUB ULL",
-      "choices": [
-        "Twice as nice",
-        "Double date",
-        "Two of a kind",
-        "Double trouble"
-      ],
-      "correct_index": 3,
-      "answer_display": "Double trouble"
-    },
-    {
-      "id": "adult-009",
+      "id": "adult-dec08-010",
       "difficulty": "medium",
-      "phrase": "NOSE TRINGS UH TATCHED",
+      "phrase": "THUH HEIR UV THUD AWG",
       "choices": [
-        "No strings attached",
-        "Friends with benefits",
-        "Tying the knot",
-        "Keeping it casual"
-      ],
-      "correct_index": 0,
-      "answer_display": "No strings attached"
-    },
-    {
-      "id": "adult-010",
-      "difficulty": "medium",
-      "phrase": "OFF THUD EEP END",
-      "choices": [
-        "Over the edge",
-        "Off the deep end",
-        "In over my head",
-        "Out of my mind"
-      ],
-      "correct_index": 1,
-      "answer_display": "Off the deep end"
-    },
-    {
-      "id": "adult-011",
-      "difficulty": "medium",
-      "phrase": "SHAH TIN THUD ARK",
-      "choices": [
-        "One last chance",
+        "A hangover cure",
+        "The hair of the dog",
         "A shot of whiskey",
-        "Shot in the dark",
-        "A stab in the dark"
-      ],
-      "correct_index": 2,
-      "answer_display": "Shot in the dark"
-    },
-    {
-      "id": "adult-012",
-      "difficulty": "medium",
-      "phrase": "DUR TEA LIT TUL SEE CRIT",
-      "choices": [
-        "Hidden agenda",
-        "Open secret",
-        "Little white lie",
-        "Dirty little secret"
-      ],
-      "correct_index": 3,
-      "answer_display": "Dirty little secret"
-    },
-    {
-      "id": "adult-013",
-      "difficulty": "medium",
-      "phrase": "JUS TUB EE TWEE NUSS",
-      "choices": [
-        "Just between us",
-        "Keep it quiet",
-        "Between the lines",
-        "Just the two of us"
-      ],
-      "correct_index": 0,
-      "answer_display": "Just between us"
-    },
-    {
-      "id": "adult-014",
-      "difficulty": "medium",
-      "phrase": "BAD DIN FLU ENTS",
-      "choices": [
-        "Bad intentions",
-        "Bad influence",
-        "Poor judgment",
-        "Bad company"
+        "A night on the town"
       ],
       "correct_index": 1,
-      "answer_display": "Bad influence"
+      "answer_display": "The hair of the dog"
     },
     {
-      "id": "adult-015",
+      "id": "adult-dec08-011",
       "difficulty": "medium",
-      "phrase": "SHE'S TOLL MY HART",
+      "phrase": "THREESH EATS TWO THUH WIND",
       "choices": [
-        "She broke my heart",
-        "She took my breath away",
-        "She stole my heart",
-        "She caught my eye"
+        "Throw caution to the wind",
+        "A little tipsy",
+        "Three sheets to the wind",
+        "Drunk as a skunk"
       ],
       "correct_index": 2,
-      "answer_display": "She stole my heart"
+      "answer_display": "Three sheets to the wind"
     },
     {
-      "id": "adult-016",
+      "id": "adult-dec08-012",
       "difficulty": "medium",
-      "phrase": "FLUR TWITH DANE JUR",
+      "phrase": "DRUNK END IS OR DURLY",
       "choices": [
-        "Playing with fire",
-        "Tempting fate",
-        "Dancing with danger",
-        "Flirt with danger"
+        "Disturbing the peace",
+        "Under the influence",
+        "Public intoxication",
+        "Drunk and disorderly"
       ],
       "correct_index": 3,
-      "answer_display": "Flirt with danger"
+      "answer_display": "Drunk and disorderly"
     },
     {
-      "id": "adult-017",
-      "difficulty": "hard",
-      "phrase": "THUD BURR DZEN THUD BEEZ",
+      "id": "adult-dec08-013",
+      "difficulty": "medium",
+      "phrase": "SUNG GULL AN RED EE TWO MING GULL",
       "choices": [
-        "The birds and the bees",
-        "The facts of life",
-        "The birds of paradise",
-        "Love is in the air"
+        "Single and ready to mingle",
+        "Playing the field",
+        "Living the single life",
+        "Looking for love"
       ],
       "correct_index": 0,
-      "answer_display": "The birds and the bees"
+      "answer_display": "Single and ready to mingle"
     },
     {
-      "id": "adult-018",
-      "difficulty": "hard",
-      "phrase": "BUT HER FLIES IN MICE TUM UCK",
+      "id": "adult-dec08-014",
+      "difficulty": "medium",
+      "phrase": "DOAN TECK STYER EX",
       "choices": [
-        "A sinking feeling",
-        "Butterflies in my stomach",
+        "Delete your number",
+        "Don't text your ex",
+        "Forget about your ex",
+        "Put your phone away"
+      ],
+      "correct_index": 1,
+      "answer_display": "Don't text your ex"
+    },
+    {
+      "id": "adult-dec08-015",
+      "difficulty": "medium",
+      "phrase": "US TIFF DRINK",
+      "choices": [
+        "A cold beer",
+        "A double shot",
+        "A stiff drink",
+        "A strong coffee"
+      ],
+      "correct_index": 2,
+      "answer_display": "A stiff drink"
+    },
+    {
+      "id": "adult-dec08-016",
+      "difficulty": "medium",
+      "phrase": "UH BAD DIN FLEW ENTS",
+      "choices": [
+        "A bad reputation",
+        "A terrible idea",
+        "A guilty pleasure",
+        "A bad influence"
+      ],
+      "correct_index": 3,
+      "answer_display": "A bad influence"
+    },
+    {
+      "id": "adult-dec08-017",
+      "difficulty": "hard",
+      "phrase": "EYES HOOD HUFF STAY DOME",
+      "choices": [
+        "I should have stayed home",
+        "I should have gone home",
+        "I wish I were home",
+        "I want to go home"
+      ],
+      "correct_index": 0,
+      "answer_display": "I should have stayed home"
+    },
+    {
+      "id": "adult-dec08-018",
+      "difficulty": "hard",
+      "phrase": "UH LID DULL ICK WID CUR RIDGE",
+      "choices": [
+        "A little Dutch courage",
+        "A little liquid courage",
+        "A boost of confidence",
+        "A little extra whiskey"
+      ],
+      "correct_index": 1,
+      "answer_display": "A little liquid courage"
+    },
+    {
+      "id": "adult-dec08-019",
+      "difficulty": "hard",
+      "phrase": "WAD ID EYE DUE LASS TNAIT",
+      "choices": [
+        "Where did I go last night?",
+        "What did I drink last night?",
+        "What did I do last night?",
+        "Who did I meet last night?"
+      ],
+      "correct_index": 2,
+      "answer_display": "What did I do last night?"
+    },
+    {
+      "id": "adult-dec08-020",
+      "difficulty": "hard",
+      "phrase": "THUD EZ IGG NAY TED RYE VER",
+      "choices": [
+        "The taxi driver",
+        "The sober friend",
+        "The getaway driver",
+        "The designated driver"
+      ],
+      "correct_index": 3,
+      "answer_display": "The designated driver"
+    },
+    {
+      "id": "adult-dec08-021",
+      "difficulty": "hard",
+      "phrase": "UH NECK SPEN SIV MIST AKE",
+      "choices": [
+        "An expensive mistake",
+        "An unexpected surprise",
+        "A costly divorce",
+        "An embarrassing accident"
+      ],
+      "correct_index": 0,
+      "answer_display": "An expensive mistake"
+    },
+    {
+      "id": "adult-dec08-022",
+      "difficulty": "hard",
+      "phrase": "IM TWO OLE DFER THISH IT",
+      "choices": [
+        "I'm too tired for this",
+        "I'm too old for this shit",
+        "I'm too drunk for this",
+        "I'm getting too old"
+      ],
+      "correct_index": 1,
+      "answer_display": "I'm too old for this shit"
+    },
+    {
+      "id": "adult-dec08-023",
+      "difficulty": "hard",
+      "phrase": "UH MATCH MAY DIN HEV UN",
+      "choices": [
         "Love at first sight",
-        "A lump in my throat"
-      ],
-      "correct_index": 1,
-      "answer_display": "Butterflies in my stomach"
-    },
-    {
-      "id": "adult-019",
-      "difficulty": "hard",
-      "phrase": "LETS GEH TOW TUV HEAR",
-      "choices": [
-        "Let the good times roll",
-        "Let us go home",
-        "Let's get out of here",
-        "Let's call it a night"
-      ],
-      "correct_index": 2,
-      "answer_display": "Let's get out of here"
-    },
-    {
-      "id": "adult-020",
-      "difficulty": "hard",
-      "phrase": "PLAY IN HART OO GET",
-      "choices": [
-        "Playing it cool",
-        "Hard to impress",
-        "Keeping it casual",
-        "Playing hard to get"
-      ],
-      "correct_index": 3,
-      "answer_display": "Playing hard to get"
-    },
-    {
-      "id": "adult-021",
-      "difficulty": "hard",
-      "phrase": "KAWT WITCH YER PAN TS DOUN",
-      "choices": [
-        "Caught with your pants down",
-        "Caught in the act",
-        "Caught red handed",
-        "Caught off guard"
-      ],
-      "correct_index": 0,
-      "answer_display": "Caught with your pants down"
-    },
-    {
-      "id": "adult-022",
-      "difficulty": "hard",
-      "phrase": "THUD MOUR NING AFF TUR THUD NIGH T BEE FOUR",
-      "choices": [
-        "A night to remember",
-        "The morning after the night before",
-        "The day after tomorrow",
-        "One day at a time"
-      ],
-      "correct_index": 1,
-      "answer_display": "The morning after the night before"
-    },
-    {
-      "id": "adult-023",
-      "difficulty": "hard",
-      "phrase": "LUH VAT FUR STSITE",
-      "choices": [
-        "Love at first swipe",
+        "A recipe for disaster",
         "A match made in heaven",
-        "Love at first sight",
-        "Head over heels"
+        "A marriage of convenience"
       ],
       "correct_index": 2,
-      "answer_display": "Love at first sight"
+      "answer_display": "A match made in heaven"
     },
     {
-      "id": "adult-024",
+      "id": "adult-dec08-024",
       "difficulty": "hard",
-      "phrase": "THUD EVIL MAYD MEE DOO WIT",
+      "phrase": "SHAM PAIN TAY STUN UH BIER BUD JIT",
       "choices": [
-        "I could not resist",
-        "The devil is in the details",
-        "I did it my way",
-        "The devil made me do it"
+        "Living beyond your means",
+        "Expensive taste in wine",
+        "A champagne celebration",
+        "Champagne taste on a beer budget"
       ],
       "correct_index": 3,
-      "answer_display": "The devil made me do it"
+      "answer_display": "Champagne taste on a beer budget"
     }
   ]
 }
