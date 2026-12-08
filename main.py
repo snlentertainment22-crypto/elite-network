@@ -5986,6 +5986,11 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
+        # Private staff Builder only: never bypass authentication for another route.
+        if path in ("/game-builder", "/admin/game-builder", "/api/admin/game-builder") or path.startswith("/api/admin/game-builder/"):
+            from game_builder import remote_builder
+            if remote_builder.public_server(self):
+                return remote_builder.dispatch(self, path, parse_qs(parsed.query))
         if path == "/api/admin/session/status":
             return self._send_json({"ok": True, "authenticated": self._elite_admin_session_valid()})
         # Read-only Monitor view, deliberately separate from the public player API.
@@ -6255,6 +6260,10 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
         # ====================================================
         # ELITE NETWORK GAME BUILDER
         # ====================================================
+
+        if path == "/api/admin/game-builder/hosted-drafts" or path.startswith("/api/admin/game-builder/hosted-drafts/"):
+            from game_builder.hosted_review import serve as serve_hosted_review
+            return serve_hosted_review(self, path, query)
 
         if path in (
             "/game-builder",
@@ -7039,6 +7048,13 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
     def do_POST(self):
         parsed = urlparse(self.path)
         try:
+            if parsed.path == "/api/admin/game-builder" or parsed.path.startswith("/api/admin/game-builder/"):
+                from game_builder import remote_builder
+                if remote_builder.public_server(self):
+                    return remote_builder.dispatch(self, parsed.path, parse_qs(parsed.query))
+            if parsed.path.startswith("/api/admin/game-builder/hosted-drafts/session/"):
+                from game_builder.hosted_sessions import respond as respond_hosted_session
+                return respond_hosted_session(self, parsed.path, "POST")
             # Game Builder remains local-only on the public Network. Match the
             # GET restriction before parsing any body or invoking Builder code.
             if (parsed.path == "/api/admin/game-builder" or

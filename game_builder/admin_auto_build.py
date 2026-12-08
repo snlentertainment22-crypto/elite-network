@@ -1,6 +1,7 @@
 ﻿from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from .auto_block_selector import (
     collect_ids,
@@ -74,8 +75,10 @@ def resolve_start_date(
                 "start_date must use YYYY-MM-DD."
             ) from exc
 
+    # Render may run in UTC, but all Elite Network games
+    # are scheduled for the America/Chicago broadcast day.
     return (
-        date.today()
+        datetime.now(ZoneInfo("America/Chicago")).date()
         + timedelta(days=1)
     )
 

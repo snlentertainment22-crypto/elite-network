@@ -2451,6 +2451,239 @@ button {
 
 </style>
 
+<!-- STEP56B3: live-drawn TV preview panels, artwork unchanged -->
+<style>
+#tvStage .board{
+ --elite-a:#20dcff;
+ --elite-b:#ff43d7;
+ --elite-panel:rgba(2,8,24,.86);
+ --elite-panel2:rgba(10,13,35,.91);
+}
+#tvStage .board.sports{
+ --elite-a:#20dcff;
+ --elite-b:#52ff83;
+ --elite-panel:rgba(2,13,28,.88);
+ --elite-panel2:rgba(3,22,30,.91);
+}
+#tvStage .board.after_dark{
+ --elite-a:#ff46dc;
+ --elite-b:#9b65ff;
+ --elite-panel:rgba(16,3,30,.88);
+ --elite-panel2:rgba(25,5,38,.92);
+}
+#tvStage .topInfo.questionHeader .left,
+#tvStage .topInfo.questionHeader .mid,
+#tvStage .topInfo.questionHeader .right,
+#tvStage .topInfo.rouletteHeader .left,
+#tvStage .topInfo.rouletteHeader .mid,
+#tvStage .topInfo.rouletteHeader .right{
+ background:linear-gradient(
+  180deg,
+  rgba(6,14,35,.94),
+  rgba(2,6,19,.88)
+ );
+ border:3px solid var(--elite-a);
+ border-radius:18px;
+ box-shadow:
+  0 0 16px color-mix(in srgb,var(--elite-a) 65%,transparent),
+  inset 0 0 18px rgba(255,255,255,.035);
+ padding:0 .8%;
+}
+#tvStage .topInfo.questionHeader .left,
+#tvStage .topInfo.rouletteHeader .left{
+ left:10.5%;
+ width:12%;
+ top:4%;
+ height:10.5%;
+ font-size:54px;
+}
+#tvStage .topInfo.questionHeader .mid,
+#tvStage .topInfo.rouletteHeader .mid{
+ left:27%;
+ right:27%;
+ top:4%;
+ height:10.5%;
+ font-size:27px;
+ background:linear-gradient(
+  90deg,
+  rgba(4,13,34,.94),
+  rgba(16,10,43,.94)
+ );
+}
+#tvStage .topInfo.questionHeader .right,
+#tvStage .topInfo.rouletteHeader .right{
+ right:9%;
+ width:14%;
+ top:4%;
+ height:10.5%;
+ font-size:42px;
+}
+#tvStage .questionBox{
+ left:9%;
+ right:9%;
+ top:18%;
+ height:22%;
+ padding:1.5% 4%;
+ background:linear-gradient(
+  180deg,
+  var(--elite-panel2),
+  var(--elite-panel)
+ );
+ border:4px solid var(--elite-a);
+ border-radius:24px;
+ box-shadow:
+  0 0 20px color-mix(in srgb,var(--elite-a) 58%,transparent),
+  inset 0 0 28px rgba(0,0,0,.34);
+ font-size:54px;
+}
+#tvStage .choiceGrid{
+ left:10%;
+ right:10%;
+ top:45%;
+ height:37%;
+ gap:6% 3.2%;
+}
+#tvStage .choiceCell{
+ background:rgba(3,9,25,.88);
+ border:4px solid #20dcff;
+ border-radius:20px;
+ padding:1.5% 5% 1.5% 10%;
+ box-shadow:
+  inset 0 0 24px rgba(0,0,0,.32);
+ font-size:38px;
+}
+#tvStage .choiceCell:nth-child(1){
+ border-color:#20dcff;
+ box-shadow:0 0 15px rgba(32,220,255,.55);
+}
+#tvStage .choiceCell:nth-child(2){
+ border-color:#ff9a21;
+ box-shadow:0 0 15px rgba(255,154,33,.55);
+}
+#tvStage .choiceCell:nth-child(3){
+ border-color:#55ff42;
+ box-shadow:0 0 15px rgba(85,255,66,.50);
+}
+#tvStage .choiceCell:nth-child(4){
+ border-color:#ffe33c;
+ box-shadow:0 0 15px rgba(255,227,60,.50);
+}
+#tvStage .choiceCell::after{
+ position:absolute;
+ left:3.2%;
+ top:50%;
+ transform:translateY(-50%);
+ font-size:34px;
+ font-weight:1000;
+ z-index:2;
+}
+#tvStage .choiceCell:nth-child(1)::after{content:"A";color:#20dcff}
+#tvStage .choiceCell:nth-child(2)::after{content:"B";color:#ff9a21}
+#tvStage .choiceCell:nth-child(3)::after{content:"C";color:#55ff42}
+#tvStage .choiceCell:nth-child(4)::after{content:"D";color:#ffe33c}
+#tvStage .sixMask{
+ display:none;
+}
+#tvStage .sixGrid{
+ left:9%;
+ right:9%;
+ top:44%;
+ height:45%;
+ gap:4.2% 3%;
+}
+#tvStage .sixChoice{
+ background:rgba(3,9,25,.88);
+ border-width:4px;
+ border-radius:18px;
+ padding:1% 5% 1% 9%;
+ font-size:30px;
+}
+#tvStage .sixChoice::after{
+ position:absolute;
+ left:3%;
+ top:50%;
+ transform:translateY(-50%);
+ font-size:29px;
+ font-weight:1000;
+ z-index:2;
+}
+#tvStage .sixChoice:nth-child(1)::after{content:"A";color:#15dfff}
+#tvStage .sixChoice:nth-child(2)::after{content:"B";color:#ff9a21}
+#tvStage .sixChoice:nth-child(3)::after{content:"C";color:#57ff2d}
+#tvStage .sixChoice:nth-child(4)::after{content:"D";color:#ffe52e}
+#tvStage .sixChoice:nth-child(5)::after{content:"E";color:#b96cff}
+#tvStage .sixChoice:nth-child(6)::after{content:"F";color:#ff4f8f}
+#tvStage .rouletteGrid{
+ left:25%;
+ right:25%;
+ top:46%;
+ height:40%;
+ gap:7%;
+}
+#tvStage .rouletteChoice{
+ background:rgba(3,9,25,.90);
+ border:4px solid;
+ border-radius:22px;
+ font-size:46px;
+ box-shadow:
+  inset 0 0 24px rgba(0,0,0,.38);
+}
+#tvStage .rouletteChoice:nth-child(1){
+ border-color:#20dcff;
+ box-shadow:0 0 18px rgba(32,220,255,.55);
+}
+#tvStage .rouletteChoice:nth-child(2){
+ border-color:#ff9a21;
+ box-shadow:0 0 18px rgba(255,154,33,.55);
+}
+#tvStage .rouletteChoice:nth-child(3){
+ border-color:#55ff42;
+ box-shadow:0 0 18px rgba(85,255,66,.50);
+}
+#tvStage .finalLabel{
+ top:16.2%;
+ padding:.45% 2.2%;
+ background:rgba(3,9,25,.90);
+ border:3px solid var(--elite-b);
+ border-radius:18px;
+ box-shadow:
+  0 0 18px color-mix(in srgb,var(--elite-b) 55%,transparent);
+ font-size:32px;
+}
+#tvStage .finalNote{
+ left:14%;
+ right:14%;
+ bottom:10%;
+ padding:1.1% 2%;
+ background:rgba(3,9,25,.90);
+ border:3px solid var(--elite-b);
+ border-radius:18px;
+ box-shadow:
+  0 0 16px color-mix(in srgb,var(--elite-b) 45%,transparent);
+ font-size:30px;
+}
+#tvStage .choiceCell.correct,
+#tvStage .sixChoice.correct{
+ border-color:#6cffaf !important;
+ box-shadow:
+  0 0 26px rgba(108,255,175,.78),
+  inset 0 0 28px rgba(108,255,175,.15) !important;
+}
+#tvStage .bottomBanner{
+ background:rgba(2,7,20,.72);
+ border-radius:12px;
+ padding:.35% 1%;
+}
+#tvStage .choiceCell.correct,
+#tvStage .sixChoice.correct{background:#12a85b!important;border:4px solid #a5ffba!important;color:#fff!important;box-shadow:0 0 30px rgba(46,255,130,.85)!important;}
+
+
+
+#tvStage .board:has(.finalLabel) .questionBox{top:25%;height:28%}
+#tvStage .board:has(.finalLabel) .finalLabel{top:16.2%}
+#tvStage .board:has(.finalLabel) .finalNote{bottom:10%}
+
+</style>
 </head>
 
 
@@ -2463,13 +2696,15 @@ button {
 
         <div id="title">
 
-            ELITE NETWORK
+            ELITE
             <span>
                 GAME BUILDER
             </span>
 
         </div>
 
+        <label for="eliteWorkflow" class="eliteWorkflowLabel">WORKFLOW</label>
+        <select id="eliteWorkflow" aria-label="Choose a Game Builder workflow"><option value="hosted">Import or edit a QuizXpress game</option><option value="network">Build and review Network games</option><option value="all">Show all tools</option></select>
         <div id="gameMeta">
 
             Loading game...
@@ -2481,7 +2716,16 @@ button {
 
     </div>
 
+<section id="eliteWorkflowHome">
+  <div class="eliteWorkflowEyebrow">PRIVATE GAME PRODUCTION</div>
+  <h1>Import, edit and preview your games</h1>
+  <p>Start with a completed QuizXpress game or open an existing private draft. Edit questions, pictures, audio and video in one workspace.</p>
+  <button id="eliteSheetOpen" type="button">IMPORT GAME SHEET / EXPORT QX</button>
+  <button id="eliteHostedOpen" type="button">OPEN HOSTED DRAFTS / IMPORT QX</button>
+  <p class="eliteWorkflowHint">Use the workflow menu above for automatic Network game creation and review.</p>
+</section>
 <div class="autoBuildPanel">
+        <section id="eliteAutoBuildControls">
 
             <div class="autoBuildTitle">
                 BUILD AUTO GAMES
@@ -2541,6 +2785,17 @@ button {
             </div>
 
             <div id="autoBuildStatus"></div>
+        </section>
+
+            <div id="eliteNetworkPreflightPanel" style="border:1px solid rgba(160,200,255,.28);border-radius:12px;background:rgba(10,19,36,.85)">
+              <div style="font-weight:900;font-size:18px;margin-bottom:8px">GAME PREFLIGHT &amp; PUBLISH</div>
+              <div style="font-size:13px;opacity:.85;margin-bottom:12px">All 24 questions must be individually approved. Publication is enabled only on this computer's localhost server, not on the live public channel.</div>
+              <div style="display:flex;gap:12px;flex-wrap:wrap">
+                <button id="elitePreflightButton" type="button">CHECK 24 QUESTIONS</button>
+                <button id="elitePublishGameButton" type="button" disabled>PUBLISH REVIEWED GAME</button>
+              </div>
+              <div id="eliteGamePreflightReport" role="status" aria-live="polite" style="margin-top:12px;white-space:pre-wrap;font-size:14px"></div>
+            </div>
 
         </div>
 
@@ -3013,42 +3268,79 @@ function esc(value) {
 }
 
 
-function questionPrepared(
-    q
-) {
-
-    if (
-        q.question_type ===
-        "final_wager"
-    ) {
-
-        return true;
-    }
-
-    if (
-        !Array.isArray(
-            q.wrong_answers
-        )
-        ||
-        q.wrong_answers.length < 5
-    ) {
-
-        return false;
-    }
-
-    if (
-        q.question_type ===
-        "roulette"
-        &&
-        !q.roulette_hint
-    ) {
-
-        return false;
-    }
-
-    return true;
+function requiredWrongAnswers(q) {
+    return Number(q.round_number) === 4 ? 5 : 3;
 }
 
+function questionPrepared(q) {
+    if (q.question_type === "final_wager") {
+        return !!String(q.correct_answer || "").trim()
+            && !!String(q.question || "").trim();
+    }
+    return !!String(q.question || "").trim()
+        && !!String(q.correct_answer || "").trim()
+        && Array.isArray(q.wrong_answers)
+        && q.wrong_answers.filter(a => String(a || "").trim()).length
+           >= requiredWrongAnswers(q);
+    // Roulette hints intentionally optional. No AI call is required.
+}
+
+
+let elitePreflightKey = "";
+
+function resetElitePreflight() {
+    elitePreflightKey = "";
+    const publish = document.getElementById("elitePublishGameButton");
+    if (publish) publish.disabled = true;
+    const report = document.getElementById("eliteGamePreflightReport");
+    if (report) report.textContent = "Changes require a fresh preflight.";
+}
+
+async function eliteGamePublication(action) {
+    if (!gameData) return;
+    const key = String(gameData.game_key || "");
+    const report = document.getElementById("eliteGamePreflightReport");
+    const publish = document.getElementById("elitePublishGameButton");
+    const btn = document.getElementById("elitePreflightButton");
+    if (action === "publish" && elitePreflightKey !== key) return;
+    let confirmText = "";
+    if (action === "publish") {
+        confirmText = window.prompt("Type PUBLISH " + key + " to publish this game:") || "";
+        if (confirmText !== "PUBLISH " + key) { report.textContent = "Publish canceled."; return; }
+    }
+    btn.disabled = true; publish.disabled = true;
+    report.textContent = "Checking " + key + "...";
+    try {
+        const res = await fetch("/api/admin/game-builder/game-publication", {
+            method: "POST", cache: "no-store",
+            headers: {"Content-Type":"application/json", "X-Elite-Local-Admin":"1"},
+            body: JSON.stringify({game_key:key, action:action, confirm:confirmText})
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || "Publication request failed.");
+        const result = data.result;
+        const details = (result.issues || []).slice(0,20);
+        report.textContent = (result.published ? "PUBLISHED! " : "PREFLIGHT: ") +
+            result.approved + "/" + result.total + " approved. " +
+            (result.issues.length ? (result.issues.length + " issues:\n" + details.join("\n")) : "All validation checks passed.") +
+            (result.issues.length > 20 ? "\n...more issues not shown" : "");
+        elitePreflightKey = result.can_publish && action === "preflight" ? key : "";
+        publish.disabled = !!window.ELITE_ONLINE_BUILDER || !elitePreflightKey;
+        if (result.published) {
+            elitePreflightKey = "";
+            await loadGame();
+            report.textContent = "PUBLISHED LOCALLY: " + key + " • 24/24 approved. Live Render unchanged.";
+        }
+    } catch (err) {
+        report.textContent = "PREFLIGHT STOPPED: " + err.message;
+        elitePreflightKey = "";
+    } finally { btn.disabled = false; }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("elitePreflightButton").addEventListener("click", () => eliteGamePublication("preflight"));
+    document.getElementById("elitePublishGameButton").addEventListener("click", () => eliteGamePublication("publish"));
+});
 
 // ============================================================
 // LOAD GAME
@@ -3091,6 +3383,7 @@ async function loadGame() {
         gameData =
             data.game;
 
+        resetElitePreflight();
         renderGame();
 
     }
@@ -3819,6 +4112,8 @@ function scalePreview() {
         );
 
 
+    // Step 56B1: never shrink a hidden canvas to zero.
+    if (!outer.clientWidth) return;
     const scale =
         outer.clientWidth
         /
@@ -3954,6 +4249,9 @@ function fitElement(
 
 
 function fitPreview() {
+
+    // Hidden workspaces have no measurable text geometry.
+    if (!document.getElementById("previewOuter").clientWidth) return;
 
     const q =
         selectedQuestion;
@@ -4518,6 +4816,7 @@ function useBackgroundPreset(
 
 
 async function savePresentation() {
+    resetElitePreflight();
 
     if (
         !selectedQuestion
@@ -5433,6 +5732,7 @@ function renderGameReviewStatus() {
 
 
 async function approveCurrentQuestion() {
+    resetElitePreflight();
 
     if (
         !selectedQuestion
@@ -5620,76 +5920,16 @@ document.getElementById(
 // ============================================================
 
 
-function questionNeedsAiPrep(
-    q
-) {
-
-    if (
-        !q
-    ) {
-
+function questionNeedsAiPrep(q) {
+    if (!q || q.question_type === "final_wager") {
         return false;
     }
-
-
-    if (
-        q.question_type ===
-        "final_wager"
-    ) {
-
-        return false;
-    }
-
-
-    const hasFiveDistractors =
-        Array.isArray(
-            q.wrong_answers
-        )
-        &&
-        q.wrong_answers.length === 5;
-
-
-    if (
-        !hasFiveDistractors
-    ) {
-
-        return true;
-    }
-
-
-    if (
-        q.question_type ===
-        "roulette"
-    ) {
-
-        const hasHint =
-            String(
-                q.roulette_hint
-                ||
-                ""
-            ).trim() !== "";
-
-
-        const hintBlocked =
-            q.roulette_hint_status ===
-            "NEEDS_HINT"
-            ||
-            q.roulette_hint_status ===
-            "NEEDS_MANUAL_HINT";
-
-
-        if (
-            !hasHint
-            ||
-            hintBlocked
-        ) {
-
-            return true;
-        }
-    }
-
-
-    return false;
+    // AI preparation is needed only when the current round is short
+    // on distractors. Do not pay for a fifth distractor in R1-R3,
+    // or for an optional Roulette hint.
+    return !Array.isArray(q.wrong_answers)
+        || q.wrong_answers.filter(a => String(a || "").trim()).length
+           < requiredWrongAnswers(q);
 }
 
 
@@ -6513,6 +6753,7 @@ function setDefaultAutoBuildDate() {
 
 
 async function buildAutoGames() {
+    resetElitePreflight();
 
     const button =
         document.getElementById(
@@ -6686,6 +6927,173 @@ window.addEventListener(
 
 </script>
 
+
+<!-- STEP49D2: private hosted draft review; no edits or publication -->
+<style>
+#eliteHostedOpen{background:#1d3b5b;color:white;border:1px solid #638db7;border-radius:8px;padding:10px 14px;font-weight:bold;cursor:pointer}
+#eliteHostedDialog{width:min(1100px,94vw);max-height:90vh;overflow:auto;background:#101923;color:#f4f7fb;border:1px solid #52718c;border-radius:14px;padding:22px}
+#eliteHostedDialog::backdrop{background:rgba(0,0,0,.75)}
+#eliteHostedDialog select,#eliteHostedDialog button{background:#25364b;color:white;border:1px solid #617a96;border-radius:6px;padding:8px;font:inherit}
+#eliteHostedDialog h2,#eliteHostedDialog h3{margin:8px 0} #eliteHostedDialog p{margin:8px 0;line-height:1.45}
+#eliteHostedDialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#192635;padding:10px;border-radius:6px}
+#eliteHostedDialog img,#eliteHostedDialog video{max-width:100%;max-height:280px;object-fit:contain} #eliteHostedDialog audio{width:100%}
+#eliteHostedDialog .eh-assets{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px} #eliteHostedDialog .eh-asset{min-width:0;background:#192635;padding:10px;border-radius:8px;overflow-wrap:anywhere}
+</style>
+<dialog id="eliteHostedDialog" aria-labelledby="eliteHostedTitle">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="eliteHostedTitle">ELITE SELF-HOST — PRIVATE DRAFTS</h2><button type="button" id="eliteHostedClose">CLOSE</button></div>
+<p>Original imported game review with unified question and media editing. No changes to Network inventory, no publication.</p>
+<div style="padding:12px;border:1px solid #52718c;border-radius:8px;margin:12px 0">
+<button type="button" id="eliteHostedImport">IMPORT FINISHED QUIZXPRESS GAME</button>
+<input type="file" id="eliteHostedQxFile" accept=".qx" hidden>
+<p id="eliteHostedImportStatus" role="status" aria-live="polite">Select a completed QX game to create a private editable draft.</p>
+<progress id="eliteHostedImportProgress" max="100" value="0" hidden></progress>
+</div>
+<label for="eliteHostedGame">Saved hosted game</label> <select id="eliteHostedGame"></select>
+<p id="eliteHostedStatus" role="status"></p>
+<div id="eliteHostedContent" hidden>
+<button type="button" id="eliteHostedPictureEdit">EDIT GAME / QUESTIONS</button> <button type="button" id="eliteHostedPreview">PRACTICE PREVIEW</button> <button type="button" id="eliteHostedMultiplayer">START MULTIPLAYER TEST</button>
+<p>Practice previews and editing do not start a multiplayer session. Start a multiplayer test only when testing player registration and scoring. No publication.</p>
+<label for="eliteHostedSlot">Question position</label> <select id="eliteHostedSlot"></select>
+<div id="eliteHostedQuestion"></div>
+<label for="eliteHostedSlide">Original slide (all slides available)</label> <select id="eliteHostedSlide"></select>
+<div id="eliteHostedSlideInfo"></div><div id="eliteHostedMedia" class="eh-assets"></div>
+</div>
+</dialog>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id), base='/api/admin/game-builder/hosted-drafts';
+const dialog=$('eliteHostedDialog'), games=$('eliteHostedGame'), slots=$('eliteHostedSlot'), slides=$('eliteHostedSlide'), status=$('eliteHostedStatus'), content=$('eliteHostedContent');
+let draft=null, seq=0;
+function el(tag,text,parent){const n=document.createElement(tag);n.textContent=text;if(parent)parent.append(n);return n;}
+function option(select,value,label){const n=el('option',label,select);n.value=value;}
+async function get(url){const r=await fetch(url,{cache:'no-store',credentials:'same-origin'});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Review unavailable');return j;}
+function clearMedia(){ $('eliteHostedMedia').replaceChildren(); }
+function renderSlide(){
+ clearMedia();const out=$('eliteHostedSlideInfo');out.replaceChildren();if(!draft)return;
+ const s=draft.manifest.slides.find(x=>String(x.slide)===slides.value);if(!s)return;
+ el('h3',`Slide ${s.slide} — ${s.role}`,out);el('p',s.question?.text||'',out);
+ if(s.host_notes){el('strong','Original slide host notes',out);el('pre',s.host_notes,out);}
+ const details=el('details','',out);el('summary','Raw timer / scoring settings (not yet interpreted)',details);el('pre',JSON.stringify(s.settings_raw,null,2),details);
+ const refs=new Map();function add(ref,label){if(ref?.stream&&draft.manifest.assets[ref.stream]){if(!refs.has(ref.stream))refs.set(ref.stream,[]);refs.get(ref.stream).push(label);}}
+ add(s.background,'Background');add(s.prize_image,'Prize image');for(const item of s.items||[])for(const [name,ref] of Object.entries(item.assets||{}))add(ref,`${item.class}: ${name}`);
+ for(const [id,labels] of refs){const a=draft.manifest.assets[id], card=el('div','',$('eliteHostedMedia'));card.className='eh-asset';el('p',labels.join(' / '),card);const url=base+'/asset?'+new URLSearchParams({key:draft.draft_key,asset:id});let m;
+ if(a.type==='jpg'||a.type==='png'){m=el('img','',card);m.alt=labels.join(' / ');m.loading='lazy';}else if(a.type==='mp3'||a.type==='mp4'){m=el(a.type==='mp3'?'audio':'video','',card);m.controls=true;m.preload='none';}if(m)m.src=url;
+ }
+}
+function renderSlot(){const out=$('eliteHostedQuestion');out.replaceChildren();if(!draft)return;const s=draft.manifest.slots.find(x=>x.slot===slots.value);if(!s)return;
+ el('h3',`${s.slot} — ${s.category}`,out);el('p',s.question,out);if(s.slides.roulette_hint){const h=draft.manifest.slides.find(x=>x.slide===s.slides.roulette_hint);if(h)el('p','Roulette hint: '+(h.question?.text||''),out);}
+ for(const c of s.choices||[]){const letter=String.fromCharCode(64+c.number);el('p',`${letter}. ${c.text}${letter===s.correct_letter?'  ✓ CORRECT':''}`,out);}
+ if(s.accepted_answers?.length)el('p','Accepted typed answers: '+s.accepted_answers.join(' / '),out);if(s.wager_choices?.length)el('p','Wager choices: '+s.wager_choices.join(' / '),out);
+ if(s.host_notes){const d=el('details','',out);el('summary','Private host notes',d);el('pre',s.host_notes,d);}
+ const target=s.slides.question||s.slides.typed_submission||Object.values(s.slides)[0];slides.value=String(target);renderSlide();}
+async function loadDraft(){const my=++seq;draft=null;content.hidden=true;clearMedia();if(!games.value)return;status.textContent='Loading private draft…';try{const j=await get(base+'/detail?'+new URLSearchParams({key:games.value}));if(my!==seq)return;draft=j.draft;const m=draft.manifest;status.textContent=`${draft.title} • ${m.slides.length} slides • ${m.slots.length} questions • ${Object.keys(m.assets).length} media assets • PRIVATE DRAFT`;slots.replaceChildren();slides.replaceChildren();for(const s of m.slots)option(slots,s.slot,`${s.slot} — ${s.category}`);for(const s of m.slides)option(slides,s.slide,`${s.slide} — ${s.slot||''} ${s.role}`);content.hidden=false;renderSlot();}catch(e){if(my===seq)status.textContent=e.message;}}
+$('eliteHostedOpen').addEventListener('click',async()=>{dialog.showModal();content.hidden=true;games.replaceChildren();status.textContent='Loading saved hosted drafts…';try{const j=await get(base);for(const d of j.drafts)option(games,d.draft_key,d.title);if(j.drafts.length)await loadDraft();else status.textContent='No private hosted drafts found.';}catch(e){status.textContent=e.message;}});
+const qxFile=$('eliteHostedQxFile'), qxButton=$('eliteHostedImport'), qxStatus=$('eliteHostedImportStatus'), qxProgress=$('eliteHostedImportProgress');
+qxButton.addEventListener('click',()=>{qxFile.value='';qxFile.click();});
+qxFile.addEventListener('change',async()=>{
+ const file=qxFile.files[0];if(!file)return;
+ if(!file.name.toLowerCase().endsWith('.qx')||file.size<=0||file.size>512*1024*1024){qxStatus.textContent='Choose a completed .qx file (maximum 512 MiB).';return;}
+ qxButton.disabled=true;qxProgress.hidden=false;qxProgress.value=0;qxStatus.textContent='Uploading private game to local Builder…';
+ try{
+  const j=await new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('POST',base+'/session/import-qx');x.setRequestHeader('Content-Type','application/octet-stream');x.setRequestHeader('X-Elite-QX-Import','1');x.setRequestHeader('X-Elite-QX-Filename',encodeURIComponent(file.name));x.timeout=600000;
+   x.upload.onprogress=e=>{if(e.lengthComputable)qxProgress.value=100*e.loaded/e.total;};x.upload.onload=()=>{qxProgress.removeAttribute('value');qxStatus.textContent='Extracting and verifying slides, media and formatting…';};
+   x.onload=()=>{try{const j=JSON.parse(x.responseText);if(x.status!==200||!j.ok)throw Error(j.error||'Import failed');resolve(j);}catch(e){reject(e);}};x.onerror=()=>reject(Error('Local import connection lost'));x.ontimeout=()=>reject(Error('Import timed out; refresh saved drafts before retrying'));x.send(file);
+  });
+  qxStatus.textContent=`${j.draft.already_exists?'Existing draft verified':'Imported'}: ${j.draft.slots} questions, ${j.draft.slides} slides, ${j.draft.assets} media assets. PRIVATE DRAFT — not published.`;
+  const list=await get(base);games.replaceChildren();for(const d of list.drafts)option(games,d.draft_key,d.title);games.value=j.draft.draft_key;await loadDraft();
+ }catch(e){qxStatus.textContent='Import stopped: '+e.message;}
+ finally{qxButton.disabled=false;qxProgress.hidden=true;qxProgress.value=0;}
+});
+$('eliteHostedPreview').addEventListener('click',()=>{if(draft)window.open(base+'/preview?'+new URLSearchParams({key:draft.draft_key,practice:'1'}),'_blank','noopener');});
+$('eliteHostedMultiplayer').addEventListener('click',()=>{if(draft)window.open(base+'/preview?'+new URLSearchParams({key:draft.draft_key}),'_blank','noopener');});
+$('eliteHostedPictureEdit').addEventListener('click',()=>{if(draft)window.open(base+'/preview?'+new URLSearchParams({key:draft.draft_key,edit:'1',slot:String(Math.max(0,draft.manifest.slots.findIndex(s=>s.slot===slots.value)))}),'_blank','noopener');});
+$('eliteHostedClose').addEventListener('click',()=>{if(!qxButton.disabled)dialog.close();});dialog.addEventListener('cancel',e=>{if(qxButton.disabled)e.preventDefault();});dialog.addEventListener('close',()=>{seq++;clearMedia();draft=null;});games.addEventListener('change',loadDraft);slots.addEventListener('change',renderSlot);slides.addEventListener('change',renderSlide);
+})();
+</script>
+
+<style>
+#eliteWorkflow{max-width:100%;padding:9px 12px;border:1px solid #6385a1;border-radius:8px;background:#142337;color:#f5f9ff;font:inherit;font-size:14px} .eliteWorkflowLabel{font-size:11px;font-weight:800;color:#a9c8dc}
+#eliteWorkflowHome{display:none;max-width:760px;width:calc(100% - 40px);margin:32px auto;padding:28px;border:1px solid #34536c;border-radius:14px;background:#101b2a;align-self:start} #eliteWorkflowHome h1{font-size:28px;margin:12px 0} #eliteWorkflowHome p{color:#c5d5e3;line-height:1.6;margin:14px 0} .eliteWorkflowEyebrow{font-weight:800;letter-spacing:.12em;font-size:12px;color:#70ddf7} #eliteWorkflowHome .eliteWorkflowHint{font-size:13px}
+body[data-elite-workflow="hosted"] #eliteWorkflowHome,body[data-elite-workflow="all"] #eliteWorkflowHome{display:block} body[data-elite-workflow="hosted"] #workspace,body[data-elite-workflow="hosted"] .autoBuildPanel,body[data-elite-workflow="hosted"] #gameMeta{display:none!important} body[data-elite-workflow="network"] #eliteWorkflowHome{display:none} body[data-elite-workflow="hosted"] #app{grid-template-rows:auto minmax(0,1fr)} body[data-elite-workflow="network"] #app{grid-template-rows:64px auto minmax(0,1fr)} body[data-elite-workflow="all"] #app{grid-template-rows:64px auto auto minmax(0,1fr)} #topBar{gap:12px} @media(max-width:720px){#eliteWorkflowHome{padding:18px;margin:20px auto} #eliteWorkflowHome h1{font-size:22px}}
+</style><script>
+(()=>{const select=document.getElementById('eliteWorkflow');const apply=()=>{document.body.dataset.eliteWorkflow=select.value;requestAnimationFrame(()=>{if(document.getElementById('previewOuter').clientWidth){scalePreview();fitPreview();}});};select.addEventListener('change',apply);if(typeof ResizeObserver==='function'){let lastWidth=-1;const outer=document.getElementById('previewOuter');new ResizeObserver(()=>{const w=outer.clientWidth;if(w===lastWidth)return;lastWidth=w;if(w){scalePreview();fitPreview();}}).observe(outer);}apply();})();
+</script>
+
+<style id="eliteNetworkCompactLayout">
+/* Step 56B2: Network layout only. Keep all existing controls and stage coordinates. */
+body[data-elite-workflow="network"] #app {grid-template-rows:56px auto minmax(0,1fr)}
+body[data-elite-workflow="network"] .autoBuildPanel {
+ display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);
+ gap:12px;align-items:start;margin:6px 12px;padding:9px;
+}
+body[data-elite-workflow="network"] #eliteAutoBuildControls,
+body[data-elite-workflow="network"] #eliteNetworkPreflightPanel {min-width:0}
+body[data-elite-workflow="network"] .autoBuildTitle {font-size:17px;margin-bottom:4px}
+body[data-elite-workflow="network"] .autoBuildSubtitle {font-size:12px;margin-bottom:8px;line-height:1.3}
+body[data-elite-workflow="network"] .autoBuildControls {gap:8px;align-items:end}
+body[data-elite-workflow="network"] .autoBuildField {gap:4px;min-width:0}
+body[data-elite-workflow="network"] .autoBuildField select,
+body[data-elite-workflow="network"] .autoBuildField input {min-height:34px;padding:0 8px;font-size:13px;max-width:100%}
+body[data-elite-workflow="network"] #autoBuildButton {min-height:34px;padding:0 12px;font-size:13px}
+body[data-elite-workflow="network"] #reviewGameSelect {max-width:100%;width:min(320px,100%)}
+body[data-elite-workflow="network"] #autoBuildStatus {margin-top:6px;min-height:0;font-size:12px;max-height:64px;overflow:auto}
+body[data-elite-workflow="network"] #autoBuildStatus:empty {display:none}
+#eliteNetworkPreflightPanel {padding:12px;margin-top:12px}
+body[data-elite-workflow="network"] #eliteNetworkPreflightPanel {margin:0;padding:10px}
+body[data-elite-workflow="network"] #eliteNetworkPreflightPanel > div:first-child {font-size:16px!important;margin-bottom:4px!important}
+body[data-elite-workflow="network"] #eliteNetworkPreflightPanel > div:nth-child(2) {font-size:12px!important;margin-bottom:6px!important;line-height:1.3}
+body[data-elite-workflow="network"] #eliteNetworkPreflightPanel button {padding:6px 10px;border:1px solid #52718c;border-radius:6px;background:#20354a;color:#edf5fc;font-size:12px;font-weight:800;cursor:pointer}
+body[data-elite-workflow="network"] #eliteNetworkPreflightPanel button:disabled {opacity:.4;cursor:default}
+body[data-elite-workflow="network"] #eliteGamePreflightReport {margin-top:6px!important;font-size:12px!important;max-height:72px;overflow:auto;overflow-wrap:anywhere}
+body[data-elite-workflow="network"] #workspace {grid-template-columns:clamp(220px,19vw,320px) minmax(0,1fr)}
+body[data-elite-workflow="network"] #editorPane {padding:10px 12px;container-type:size}
+body[data-elite-workflow="network"] #editorHeader {margin-bottom:8px}
+body[data-elite-workflow="network"] #previewCard {padding:8px}
+/* Fit the complete 16:9 picture into the visible review area on typical desktop screens. */
+@supports (height: 1cqh) {
+ @media(min-width:1000px) and (min-height:650px) {
+  body[data-elite-workflow="network"] #previewOuter {max-width:calc(max(250px, 100cqh - 94px) * 16 / 9);margin-inline:auto}
+ }
+}
+@media(max-width:1000px) {
+ body[data-elite-workflow="network"] .autoBuildPanel {grid-template-columns:minmax(0,1fr);gap:8px;max-height:35vh;overflow:auto}
+ body[data-elite-workflow="network"] #workspace {grid-template-columns:clamp(155px,24vw,260px) minmax(0,1fr)}
+ body[data-elite-workflow="network"] #topBar {padding:0 10px;flex-wrap:wrap}
+ body[data-elite-workflow="network"] #app {grid-template-rows:auto auto minmax(0,1fr)}
+}
+</style>
+
+<!-- STEP56C: local sheet-to-QX workflow using the original 6.8 exporter -->
+<style>
+#eliteSheetOpen{background:#1d3b5b;color:white;border:1px solid #638db7;border-radius:8px;padding:10px 14px;font-weight:bold;cursor:pointer;margin:8px 8px 0 0}
+#eliteSheetDialog{width:min(1050px,94vw);max-height:92vh;overflow:auto;background:#101923;color:#f4f7fb;border:1px solid #52718c;border-radius:14px;padding:22px}
+#eliteSheetDialog::backdrop{background:rgba(0,0,0,.75)} #eliteSheetDialog input,#eliteSheetDialog textarea,#eliteSheetDialog select,#eliteSheetDialog button{background:#1d2a3a;color:#f4f7fb;border:1px solid #617a96;border-radius:6px;padding:9px;font:inherit;box-sizing:border-box;max-width:100%} #eliteSheetDialog button{font-weight:bold;cursor:pointer} #eliteSheetDialog button:disabled{opacity:.45;cursor:default} #eliteSheetDialog input[type=checkbox],#eliteSheetDialog input[type=radio]{width:auto} #eliteSheetDialog label{display:block;margin:6px 0} #eliteSheetDialog textarea,#eliteSheetDialog input[type=text]{width:100%} #eliteSheetDialog h2,#eliteSheetDialog h3{margin:6px 0 10px} #eliteSheetDialog p{line-height:1.4;margin:8px 0} #eliteSheetDialog .esPanel{border:1px solid #425c74;background:#142131;border-radius:9px;padding:13px;margin:12px 0} #eliteSheetDialog .esGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px} #eliteSheetDialog .esAnswer{display:flex;align-items:center;gap:8px} #eliteSheetDialog .esAnswer input[type=text]{flex:1;min-width:0} #eliteSheetDialog .esHint{font-size:13px;color:#bacbdc} #eliteSheetReport{white-space:pre-wrap;overflow-wrap:anywhere} #eliteSheetDialog [hidden]{display:none!important} @media(max-width:650px){#eliteSheetDialog .esGrid{grid-template-columns:1fr}}
+</style>
+<dialog id="eliteSheetDialog" aria-labelledby="eliteSheetTitle">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="eliteSheetTitle">CREATE GAME FROM SHEET — QUIZXPRESS</h2><button id="eliteSheetClose" type="button">CLOSE</button></div>
+<p>Import your weekly Elite workbook, review its 24 positions and export a new game using the approved master QX template.</p>
+<section class="esPanel"><h3>1. Import weekly game sheet</h3><input id="eliteSheetFile" type="file" accept=".xlsx,.xlsm"><button id="eliteSheetRead" type="button">IMPORT SHEET</button></section>
+<div id="eliteSheetEdit" hidden>
+<section class="esPanel"><h3>2. Review questions and answers</h3><p id="eliteSheetCounts" aria-live="polite"></p><label>Question position <select id="eliteSheetSlot"></select></label><label id="eliteSheetManualLabel"><input type="checkbox" id="eliteSheetManual"> Manual media placeholder (finish this slot in QuizXpress)</label><label>Category <input type="text" id="eliteSheetCategory" maxlength="500"></label><label>Question <textarea id="eliteSheetQuestion" rows="3" maxlength="3000"></textarea></label><div id="eliteSheetChoices" class="esGrid"></div><label id="eliteSheetFinalLabel" hidden>Final Wager accepted answer for host/reveal <input type="text" id="eliteSheetFinal" maxlength="1000"></label><label>Host notes <textarea id="eliteSheetNotes" rows="3" maxlength="12000"></textarea></label><label id="eliteSheetHintLabel">Roulette hint (optional) <textarea id="eliteSheetHint" rows="2" maxlength="2000"></textarea></label><p class="esHint" id="eliteSheetSlotStatus"></p><p class="esHint">Changes are retained in this review until you close/reload the page. Green means required sheet fields pass, not factual or media approval.</p></section>
+<section class="esPanel"><h3>3. Export a new QX game</h3><label id="eliteSheetTemplateLabel">Approved MASTER UPDATED CONVERTER TEMPLATE <input type="file" id="eliteSheetTemplate" accept=".qx"></label><p id="eliteOnlineMaster" hidden>Shared master: <strong>MASTER ELITE TEMPLATE 56C1.qx</strong> — <a style="color:#a2daff" href="/api/admin/game-builder/resources" target="_blank" rel="noopener">Builder resources / one-time setup</a></p><label>New file name <input id="eliteSheetName" type="text" value="Elite Game - Converted.qx" maxlength="150"></label><label><input id="eliteSheetFit" type="checkbox" checked> Apply estimated font fitting (Days One, target 70 for answers, avoid single-word final lines)</label><p class="esHint" id="eliteSheetFontInfo"></p><p class="esHint">Original template media is retained. Finish/replace weekly pictures, songs and movie clips in QuizXpress. This is a production draft, not a publish-ready game. QX Final Wager retains the existing manual host-scoring workflow.</p><button id="eliteSheetExport" type="button" disabled>EXPORT NEW QX FILE</button></section>
+</div><p id="eliteSheetReport" role="status" aria-live="polite"></p></dialog>
+<script>
+(()=>{'use strict';const $=id=>document.getElementById(id), base='/api/admin/game-builder/hosted-drafts/session/', dialog=$('eliteSheetDialog');let rows=[],index=0,busy=false,dirty=false;
+const slots=Array.from({length:24},(_,i)=>`R${Math.floor(i/6)+1}Q${i%6+1}`),manual=new Set(['R3Q2','R3Q4','R4Q2','R4Q5']);
+const vals={category:'eliteSheetCategory',question:'eliteSheetQuestion',notes:'eliteSheetNotes',roulette_hint:'eliteSheetHint'};
+function msg(t){$('eliteSheetReport').textContent=t;}
+function issue(r){if(!r||!slots.includes(r.slot))return 'Invalid position';if(r.special)return manual.has(r.slot)?'Manual media — finish in QX':'Invalid manual position';if(!r.category.trim()||!r.question.trim())return 'Missing category or question';if(r.slot==='R4Q6')return String(r.correct||'').trim()?'Ready':'Missing final answer';const n=r.slot.startsWith('R4')?6:4,a=r.answers.slice(0,n).map(x=>x.trim());if(a.some(x=>!x))return 'Missing answer choices';if(new Set(a.map(x=>x.toLowerCase())).size!==n)return 'Duplicate answer choices';if(!Number.isInteger(r.correct_index)||r.correct_index<0||r.correct_index>=n)return 'Select the correct answer';return 'Ready';}
+function save(){if(!rows[index])return;const r=rows[index];for(const [k,id] of Object.entries(vals))r[k]=$(id).value;r.special=$('eliteSheetManual').checked&&manual.has(r.slot);if(r.slot==='R4Q6'){r.correct=$('eliteSheetFinal').value;}else{for(let i=0;i<(r.slot.startsWith('R4')?6:4);i++)r.answers[i]=$('eliteSheetChoice'+i).value;const c=$('eliteSheetChoices').querySelector('input[type=radio]:checked');r.correct_index=c?Number(c.value):-1;r.correct=r.answers[r.correct_index]||'';}}
+function refresh(){let good=0,review=0,bad=0;for(const [i,r] of rows.entries()){const s=issue(r);const icon=s==='Ready'?'✓':s.startsWith('Manual')?'!':'✕';if(icon==='✓')good++;else if(icon==='!')review++;else bad++;const opt=$('eliteSheetSlot').options[i];if(opt)opt.textContent=`${icon} ${r.slot} — ${r.category||'No category'}`;}$('eliteSheetCounts').textContent=`${good} ready · ${review} manual media · ${bad} need correction`;$('eliteSheetSlotStatus').textContent=issue(rows[index]);const valid=rows.length===24&&new Set(rows.map(r=>r.slot)).size===24&&rows.every(r=>slots.includes(r.slot));$('eliteSheetExport').disabled=busy||!valid||bad>0;}
+function show(){const r=rows[index];if(!r)return;for(const [k,id] of Object.entries(vals))$(id).value=r[k]||'';$('eliteSheetManual').checked=!!r.special;$('eliteSheetManualLabel').hidden=!manual.has(r.slot);$('eliteSheetHintLabel').hidden=!['R1Q6','R2Q6','R3Q6'].includes(r.slot);$('eliteSheetFinalLabel').hidden=r.slot!=='R4Q6';$('eliteSheetFinal').value=r.correct||'';const out=$('eliteSheetChoices');out.replaceChildren();if(r.slot!=='R4Q6'){for(let i=0;i<(r.slot.startsWith('R4')?6:4);i++){const lab=document.createElement('label');lab.className='esAnswer';const radio=document.createElement('input');radio.type='radio';radio.name='eliteSheetCorrect';radio.value=String(i);radio.checked=r.correct_index===i;radio.setAttribute('aria-label','Correct answer '+String.fromCharCode(65+i));const text=document.createElement('input');text.type='text';text.id='eliteSheetChoice'+i;text.maxLength=1000;text.value=r.answers[i]||'';text.setAttribute('aria-label','Answer '+String.fromCharCode(65+i));lab.append(radio,document.createTextNode(String.fromCharCode(65+i)),text);out.append(lab);}}refresh();}
+function working(on){busy=on;$('eliteSheetRead').disabled=on;$('eliteSheetClose').disabled=on;$('eliteSheetExport').disabled=true;$('eliteSheetEdit').inert=on;if(!on&&rows.length)refresh();}
+$('eliteSheetOpen').addEventListener('click',()=>dialog.showModal());if(window.ELITE_ONLINE_BUILDER){$('eliteSheetTemplateLabel').hidden=true;$('eliteOnlineMaster').hidden=false;const note=document.createElement('div');note.style.cssText='position:fixed;bottom:4px;right:8px;z-index:9000;background:#13283b;padding:6px 10px;color:white;font:12px system-ui;border-radius:5px';note.textContent='PRIVATE AUTHORING · No live publication';const a=document.createElement('a');a.href='/api/admin/game-builder/resources';a.textContent=' · Shared resources';a.style.color='#a2daff';note.append(a);document.body.append(note);const b=document.createElement('button');b.textContent=' Sign out';b.style.marginLeft='8px';b.onclick=async()=>{if(confirm('Sign out? Unsaved sheet review edits will be lost.')){await fetch('/api/admin/game-builder/logout',{method:'POST'});location.replace('/game-builder')}};note.append(b);}$('eliteSheetClose').addEventListener('click',()=>{if(!busy&&(!dirty||confirm('Close the sheet review? Unsaved browser edits will remain until reload.')))dialog.close();});dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+$('eliteSheetRead').addEventListener('click',async()=>{if(busy)return;const file=$('eliteSheetFile').files[0];if(!file)return msg('Choose your weekly .xlsx or .xlsm sheet.');if(dirty&&!confirm('Replace the current sheet review?'))return;working(true);msg('Reading workbook...');try{const r=await fetch(base+'sheet-import',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Elite-Sheet-QX':'1'},body:file,cache:'no-store'});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Import failed');if(j.rows.length!==24||new Set(j.rows.map(x=>x.slot)).size!==24||!j.rows.every(x=>slots.includes(x.slot)))throw Error('Sheet must have 24 unique valid positions. Correct the sheet and import again.');rows=j.rows.sort((a,b)=>slots.indexOf(a.slot)-slots.indexOf(b.slot));index=0;dirty=false;const select=$('eliteSheetSlot');select.replaceChildren();rows.forEach((row,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=row.slot;select.append(opt);});$('eliteSheetFit').checked=!!j.font_available;$('eliteSheetFit').disabled=!j.font_available;$('eliteSheetFontInfo').textContent=j.font_available?'Estimated sizing uses your installed Days One font; open the export in QuizXpress to verify actual rendering.':'Exact Days One font not found; template font sizes will be retained until the font is available.';$('eliteSheetName').value=file.name.replace(/\.(xlsx|xlsm)$/i,'')+' - Converted.qx';$('eliteSheetEdit').hidden=false;show();msg(`Imported ${rows.length} positions (${j.format}). Review red and manual media positions before exporting.`);}catch(e){msg(e.message);}finally{working(false);}});
+$('eliteSheetSlot').addEventListener('change',()=>{save();index=Number($('eliteSheetSlot').value);show();});$('eliteSheetEdit').addEventListener('input',e=>{if(busy||!rows.length||!e.target.closest('.esPanel')||['eliteSheetTemplate','eliteSheetName','eliteSheetFit','eliteSheetSlot'].includes(e.target.id))return;save();dirty=true;refresh();});
+$('eliteSheetExport').addEventListener('click',async()=>{if(busy)return;save();refresh();if($('eliteSheetExport').disabled)return;const online=!!window.ELITE_ONLINE_BUILDER,template=$('eliteSheetTemplate').files[0];if(!online&&!template)return msg('Choose your original MASTER UPDATED CONVERTER TEMPLATE.qx.');if(!confirm('Export a new QX production draft? Template media remains; finish manual media questions before hosting.'))return;let name=$('eliteSheetName').value.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');if(!name)name='Elite Game - Converted.qx';if(!/\.qx$/i.test(name))name+='.qx';if(name.toLowerCase()===(online?'master elite template 56c1.qx':template.name.toLowerCase()))return msg('Choose a different filename from the template.');working(true);msg('Converting and validating QX. Large media files are being copied and validated.');try{const meta=new TextEncoder().encode(JSON.stringify({rows,autofit:$('eliteSheetFit').checked}));const r=await fetch(base+'sheet-export',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Elite-Sheet-QX':'1','X-Elite-Row-Bytes':String(meta.length),...(online?{'X-Elite-Use-Master':'1'}:{})},body:online?meta:new Blob([meta,template]),cache:'no-store'});if(!r.ok){const j=await r.json();throw Error(j.error||'Export stopped');}const summary=JSON.parse(decodeURIComponent(r.headers.get('X-Elite-QX-Review')||'%7B%7D'));const blob=await r.blob();if(blob.size<8)throw Error('Empty export');const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);dirty=false;msg(`Export complete: ${name}\n24 positions verified. ${summary.font_enabled?`${summary.font_changes} estimated font edits; ${summary.warning_count} formatting flags.`:'Original template font sizes retained.'}\nManual media: ${(summary.manual||[]).join(', ')||'none flagged'}\n${(summary.warnings||[]).join('\n')}\nOpen the downloaded draft in QuizXpress and verify visuals and media.`);}catch(e){msg(e.message);}finally{working(false);}});
+})();
+</script>
 
 </body>
 

@@ -1,0 +1,930 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elite — Private TV Preview</title><style>
+*{box-sizing:border-box}body{margin:0;background:#09111d;color:#fff;font:16px Arial,sans-serif}button,select{font:inherit;color:white;background:#273b55;border:1px solid #62758c;border-radius:7px;padding:10px;cursor:pointer}button:disabled{opacity:.45;cursor:default}header{padding:14px 20px;background:#162235;display:flex;align-items:center;gap:10px;flex-wrap:wrap}header strong{margin-right:auto}main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;padding:16px}aside{background:#162235;border-radius:10px;padding:14px}aside button{display:block;width:100%;margin:10px 0;font-size:20px;font-weight:bold}#next{background:#126338}#stop{background:#922d37}#note{white-space:pre-wrap;line-height:1.45;overflow-wrap:anywhere}#answer{color:#8af1b1;font-weight:bold}#frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#000}#canvas{position:absolute;width:1600px;height:900px;transform-origin:top left;overflow:hidden;background:#000;background-size:100% 100%;background-position:center} .piece{position:absolute;display:flex;align-items:center;justify-content:center;overflow:hidden;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.12} .piece img{width:100%;height:100%;object-fit:fill} .copy{max-width:100%;max-height:100%;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere} .choice{border:3px solid #e0e7ef;border-radius:16px;background:linear-gradient(120deg,#1c344e,#3c4b53);justify-content:flex-start;padding:10px} .letter{flex:0 0 90px;text-align:center;font:bold 68px Tahoma,Arial} .choice .copy{flex:1;min-width:0}.correct{border:6px solid #50ef7c;background:linear-gradient(120deg,#125b30,#198a43)}#timer{position:absolute;left:28px;bottom:24px;border-radius:10px;background:#0a1020dc;padding:12px 24px;font:bold 46px Arial;z-index:1000}#timer[hidden]{display:none}#notice{color:#f7d88d;line-height:1.45;font-size:14px}#tvTools{position:fixed;right:12px;top:12px;z-index:2000;display:flex;gap:6px}body.tv header,body.tv aside,body.tv #notice{display:none}body.tv main{display:block;padding:0}body.tv #frame{position:absolute;inset:0;margin:auto;width:min(100vw,177.7778vh);height:min(56.25vw,100vh)}body.tv #tvTools{display:flex}body:not(.tv) #tvTools{display:none} @media(max-width:900px){main{grid-template-columns:1fr}}
+
+/* Copied from existing Network TV renderer at installation */
+.centerWrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:82%;text-align:center}
+.pill{display:inline-block;padding:.65% 1.7%;border-radius:999px;background:rgba(4,10,20,.70);border:2px solid rgba(99,223,255,.75);font-size:26px;font-weight:900;letter-spacing:.04em;box-shadow:var(--shadow)}
+.categoryTitle{margin:2% auto 0;width:84%;font-size:112px;font-weight:1000;line-height:1.02;text-shadow:0 4px 18px rgba(0,0,0,.7);text-transform:uppercase;overflow:hidden}
+.categorySub{margin-top:1.5%;font-size:44px;font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.7)}
+.waitingCopy{margin-top:2%;font-size:34px;font-weight:800;text-shadow:0 4px 16px rgba(0,0,0,.7)}
+.board{position:absolute;inset:0}
+.topInfo{position:absolute;inset:0;font-weight:900;text-shadow:0 2px 10px rgba(0,0,0,.75);pointer-events:none}
+.topInfo .left,.topInfo .mid,.topInfo .right{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}
+/* Regular question / final wager header: coordinates are matched to the artwork. */
+.topInfo.questionHeader .left{left:11.55%;width:11.6%;top:4.45%;height:13.0%;font-size:64px;line-height:1}
+.topInfo.questionHeader .mid{left:27.2%;right:26.2%;top:4.45%;height:13.0%;font-size:30px;line-height:1.02;padding:0 1.2%}
+.topInfo.questionHeader .right{right:8.2%;width:15.6%;top:4.45%;height:13.0%;font-size:50px;line-height:1.0;white-space:nowrap}
+/* Roulette wager header uses the roulette artwork, whose timer circle sits slightly farther left. */
+.topInfo.rouletteHeader .left{left:10.45%;width:11.2%;top:3.55%;height:14.1%;font-size:64px;line-height:1;z-index:2}
+.topInfo.rouletteHeader .mid{left:28.0%;right:29.0%;top:3.45%;height:13.6%;font-size:30px;line-height:1.02;padding:0 1.2%;background:linear-gradient(90deg,rgba(4,13,34,.94),rgba(16,10,43,.94));border-radius:10px;z-index:2}
+.topInfo.rouletteHeader .right{right:9.45%;width:16.6%;top:3.45%;height:13.6%;font-size:48px;line-height:1.0;white-space:nowrap;background:linear-gradient(90deg,rgba(13,11,39,.96),rgba(7,20,45,.96));border-radius:10px;z-index:2}
+.questionBox{position:absolute;left:10.8%;right:10.8%;top:22.4%;height:20.5%;display:flex;align-items:center;justify-content:center;padding:1.3% 4.2%;text-align:center;font-size:58px;font-weight:900;line-height:1.08;text-shadow:0 3px 12px rgba(0,0,0,.85);overflow:hidden}
+.choiceGrid{position:absolute;left:10.1%;right:10.1%;top:47.4%;height:34.2%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8% 3.6%}
+.choiceCell{position:relative;display:flex;align-items:center;justify-content:center;padding:1.5% 8% 1.5% 13%;text-align:center;font-size:40px;font-weight:900;line-height:1.05;text-shadow:0 3px 12px rgba(0,0,0,.9);overflow:hidden}
+.choiceCell.correct::before{content:"";position:absolute;inset:5%;border-radius:18px;background:rgba(76,255,151,.22);box-shadow:0 0 18px rgba(76,255,151,.55),inset 0 0 0 3px rgba(255,255,255,.25)}
+.choiceCell>span{position:relative;z-index:1;display:block;width:100%;max-height:100%;overflow:hidden}
+.sixMask{position:absolute;left:11.5%;right:8.5%;top:45.5%;bottom:5.5%;background:rgba(3,8,18,.88);border-radius:22px;box-shadow:inset 0 0 40px rgba(0,0,0,.35)}
+.sixGrid{position:absolute;left:13%;right:10%;top:47%;height:43%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:5.5% 3%}
+.sixChoice{position:relative;display:flex;align-items:center;justify-content:center;padding:1% 6%;border:4px solid;border-radius:18px;background:rgba(3,8,18,.62);text-align:center;font-size:32px;font-weight:900;line-height:1.03;text-shadow:0 3px 12px rgba(0,0,0,.9);overflow:hidden}
+.sixChoice:nth-child(1){border-color:#15dfff;box-shadow:0 0 15px #15dfff}.sixChoice:nth-child(2){border-color:#ff9a21;box-shadow:0 0 15px #ff9a21}.sixChoice:nth-child(3){border-color:#57ff2d;box-shadow:0 0 15px #57ff2d}.sixChoice:nth-child(4){border-color:#ffe52e;box-shadow:0 0 15px #ffe52e}.sixChoice:nth-child(5){border-color:#b96cff;box-shadow:0 0 15px #b96cff}.sixChoice:nth-child(6){border-color:#ff4f8f;box-shadow:0 0 15px #ff4f8f}
+.sixChoice.correct::before{content:"";position:absolute;inset:4px;border-radius:12px;background:rgba(76,255,151,.24);box-shadow:inset 0 0 0 3px rgba(255,255,255,.24)}
+.sixChoice>span{position:relative;z-index:1}
+.rouletteGrid{position:absolute;left:20%;right:20%;top:43.2%;height:46.8%;display:grid;grid-template-columns:1fr;grid-template-rows:repeat(3,1fr);gap:5.5%}
+.rouletteChoice{display:flex;align-items:center;justify-content:center;text-align:center;font-size:46px;font-weight:1000;line-height:1;overflow:hidden}
+.bottomBanner{position:absolute;left:18%;right:18%;bottom:3.4%;text-align:center;font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.finalLabel{position:absolute;left:50%;top:17.5%;transform:translateX(-50%);font-size:38px;font-weight:1000;color:#fff;text-shadow:0 3px 12px rgba(0,0,0,.8)}
+.finalNote{position:absolute;left:13%;right:13%;bottom:12%;text-align:center;font-size:42px;font-weight:900;line-height:1.16;text-shadow:0 3px 12px rgba(0,0,0,.85)}
+.scoreWrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:76%}
+.scoreTitle{text-align:center;font-size:96px;font-weight:1000;text-transform:uppercase;text-shadow:0 4px 18px rgba(0,0,0,.7)}
+.scoreSub{text-align:center;font-size:38px;font-weight:900;margin-top:.5%;text-shadow:0 4px 16px rgba(0,0,0,.7)}
+.scoreList{display:grid;gap:10px;margin-top:2%}
+.scoreRow{display:grid;grid-template-columns:8% 1fr 14%;gap:1.5%;align-items:center;padding:1.15% 1.6%;border-radius:18px;background:rgba(4,10,20,.76);border:2px solid rgba(99,223,255,.75);box-shadow:var(--shadow);font-size:32px;font-weight:900}
+.rank{color:#7eeaff}.score{color:#ffe67c;text-align:right}
+.smallMsg{margin-top:1.5%;text-align:center;font-size:26px;font-weight:800}
+.board{
+ --elite-a:#20dcff;
+ --elite-b:#ff43d7;
+ --elite-panel:rgba(2,8,24,.86);
+ --elite-panel2:rgba(10,13,35,.91);
+}
+
+.board.sports{
+ --elite-a:#20dcff;
+ --elite-b:#52ff83;
+ --elite-panel:rgba(2,13,28,.88);
+ --elite-panel2:rgba(3,22,30,.91);
+}
+
+.board.after_dark{
+ --elite-a:#ff46dc;
+ --elite-b:#9b65ff;
+ --elite-panel:rgba(16,3,30,.88);
+ --elite-panel2:rgba(25,5,38,.92);
+}
+
+/* ---------- TOP HUD ---------- */
+
+.topInfo.questionHeader .left,
+.topInfo.questionHeader .mid,
+.topInfo.questionHeader .right,
+.topInfo.rouletteHeader .left,
+.topInfo.rouletteHeader .mid,
+.topInfo.rouletteHeader .right{
+ background:linear-gradient(
+  180deg,
+  rgba(6,14,35,.94),
+  rgba(2,6,19,.88)
+ );
+ border:3px solid var(--elite-a);
+ border-radius:18px;
+ box-shadow:
+  0 0 16px color-mix(in srgb,var(--elite-a) 65%,transparent),
+  inset 0 0 18px rgba(255,255,255,.035);
+ padding:0 .8%;
+}
+
+.topInfo.questionHeader .left,
+.topInfo.rouletteHeader .left{
+ left:10.5%;
+ width:12%;
+ top:4%;
+ height:10.5%;
+ font-size:54px;
+}
+
+.topInfo.questionHeader .mid,
+.topInfo.rouletteHeader .mid{
+ left:27%;
+ right:27%;
+ top:4%;
+ height:10.5%;
+ font-size:27px;
+ background:linear-gradient(
+  90deg,
+  rgba(4,13,34,.94),
+  rgba(16,10,43,.94)
+ );
+}
+
+.topInfo.questionHeader .right,
+.topInfo.rouletteHeader .right{
+ right:9%;
+ width:14%;
+ top:4%;
+ height:10.5%;
+ font-size:42px;
+}
+
+/* ---------- QUESTION ---------- */
+
+.questionBox{
+ left:9%;
+ right:9%;
+ top:18%;
+ height:22%;
+ padding:1.5% 4%;
+ background:linear-gradient(
+  180deg,
+  var(--elite-panel2),
+  var(--elite-panel)
+ );
+ border:4px solid var(--elite-a);
+ border-radius:24px;
+ box-shadow:
+  0 0 20px color-mix(in srgb,var(--elite-a) 58%,transparent),
+  inset 0 0 28px rgba(0,0,0,.34);
+ font-size:54px;
+}
+
+/* ---------- FOUR CHOICES ---------- */
+
+.choiceGrid{
+ left:10%;
+ right:10%;
+ top:45%;
+ height:37%;
+ gap:6% 3.2%;
+}
+
+.choiceCell{
+ background:rgba(3,9,25,.88);
+ border:4px solid #20dcff;
+ border-radius:20px;
+ padding:1.5% 5% 1.5% 10%;
+ box-shadow:
+  inset 0 0 24px rgba(0,0,0,.32);
+ font-size:38px;
+}
+
+.choiceCell:nth-child(1){
+ border-color:#20dcff;
+ box-shadow:0 0 15px rgba(32,220,255,.55);
+}
+
+.choiceCell:nth-child(2){
+ border-color:#ff9a21;
+ box-shadow:0 0 15px rgba(255,154,33,.55);
+}
+
+.choiceCell:nth-child(3){
+ border-color:#55ff42;
+ box-shadow:0 0 15px rgba(85,255,66,.50);
+}
+
+.choiceCell:nth-child(4){
+ border-color:#ffe33c;
+ box-shadow:0 0 15px rgba(255,227,60,.50);
+}
+
+.choiceCell::after{
+ position:absolute;
+ left:3.2%;
+ top:50%;
+ transform:translateY(-50%);
+ font-size:34px;
+ font-weight:1000;
+ z-index:2;
+}
+
+.choiceCell:nth-child(1)::after{content:"A";color:#20dcff}
+.choiceCell:nth-child(2)::after{content:"B";color:#ff9a21}
+.choiceCell:nth-child(3)::after{content:"C";color:#55ff42}
+.choiceCell:nth-child(4)::after{content:"D";color:#ffe33c}
+
+/* ---------- SIX CHOICES ---------- */
+
+.sixMask{
+ display:none;
+}
+
+.sixGrid{
+ left:9%;
+ right:9%;
+ top:44%;
+ height:45%;
+ gap:4.2% 3%;
+}
+
+.sixChoice{
+ background:rgba(3,9,25,.88);
+ border-width:4px;
+ border-radius:18px;
+ padding:1% 5% 1% 9%;
+ font-size:30px;
+}
+
+.sixChoice::after{
+ position:absolute;
+ left:3%;
+ top:50%;
+ transform:translateY(-50%);
+ font-size:29px;
+ font-weight:1000;
+ z-index:2;
+}
+
+.sixChoice:nth-child(1)::after{content:"A";color:#15dfff}
+.sixChoice:nth-child(2)::after{content:"B";color:#ff9a21}
+.sixChoice:nth-child(3)::after{content:"C";color:#57ff2d}
+.sixChoice:nth-child(4)::after{content:"D";color:#ffe52e}
+.sixChoice:nth-child(5)::after{content:"E";color:#b96cff}
+.sixChoice:nth-child(6)::after{content:"F";color:#ff4f8f}
+
+/* ---------- ROULETTE ---------- */
+
+.rouletteGrid{
+ left:25%;
+ right:25%;
+ top:46%;
+ height:40%;
+ gap:7%;
+}
+
+.rouletteChoice{
+ background:rgba(3,9,25,.90);
+ border:4px solid;
+ border-radius:22px;
+ font-size:46px;
+ box-shadow:
+  inset 0 0 24px rgba(0,0,0,.38);
+}
+
+.rouletteChoice:nth-child(1){
+ border-color:#20dcff;
+ box-shadow:0 0 18px rgba(32,220,255,.55);
+}
+
+.rouletteChoice:nth-child(2){
+ border-color:#ff9a21;
+ box-shadow:0 0 18px rgba(255,154,33,.55);
+}
+
+.rouletteChoice:nth-child(3){
+ border-color:#55ff42;
+ box-shadow:0 0 18px rgba(85,255,66,.50);
+}
+
+/* ---------- FINAL WAGER ---------- */
+
+.finalLabel{
+ top:16.2%;
+ padding:.45% 2.2%;
+ background:rgba(3,9,25,.90);
+ border:3px solid var(--elite-b);
+ border-radius:18px;
+ box-shadow:
+  0 0 18px color-mix(in srgb,var(--elite-b) 55%,transparent);
+ font-size:32px;
+}
+
+.finalNote{
+ left:14%;
+ right:14%;
+ bottom:10%;
+ padding:1.1% 2%;
+ background:rgba(3,9,25,.90);
+ border:3px solid var(--elite-b);
+ border-radius:18px;
+ box-shadow:
+  0 0 16px color-mix(in srgb,var(--elite-b) 45%,transparent);
+ font-size:30px;
+}
+
+/* ---------- ANSWER REVEAL ---------- */
+
+.choiceCell.correct,
+.sixChoice.correct{
+ border-color:#6cffaf !important;
+ box-shadow:
+  0 0 26px rgba(108,255,175,.78),
+  inset 0 0 28px rgba(108,255,175,.15) !important;
+}
+
+.bottomBanner{
+ background:rgba(2,7,20,.72);
+ border-radius:12px;
+ padding:.35% 1%;
+}
+
+
+/* ELITE REVEAL COLOR */ .choiceCell.correct,.sixChoice.correct{background:#12a85b!important;border:4px solid #a5ffba!important;color:#fff!important;box-shadow:0 0 30px rgba(46,255,130,.85)!important;}
+
+
+
+/* Hosted-only adaptations to the shared Network presentation. */
+#canvas{--shadow:0 0 20px rgba(0,0,0,.45);font-family:Arial,Helvetica,sans-serif}
+#canvas .board .choiceCell{padding:2% 5% 2% 13%}
+#canvas .board .choiceCell.pending{background:rgba(8,10,17,.96);border-color:#586581;box-shadow:none;padding:0}
+#canvas .board .choiceCell.pending::after{content:none}
+#canvas .board .choiceCell.pending span{width:auto;display:grid;place-items:center;border:3px solid #869aff;border-radius:50%;height:80px;width:80px;color:#b7c4ff;font-size:58px;box-shadow:0 0 16px #6989ff}
+#canvas .choiceGrid.two{grid-template-rows:1fr;height:21%;top:50%}
+#canvas .choiceCell.incorrect{opacity:.32}
+#canvas .choiceCell.correct::after{color:white}
+#canvas .choiceCell.correct span::after{content:' ✓'}
+#canvas .choiceGrid.withPicture{top:45%;height:37%}
+#canvas .choiceGrid.withPicture.left{left:10%;right:53%;grid-template-columns:1fr}
+#canvas .choiceGrid.withPicture.right{left:53%;right:10%;grid-template-columns:1fr}
+#canvas .choiceGrid.withPicture.two{grid-template-rows:1fr 1fr}
+#canvas .choiceCell[data-letter='A']::after{content:'A';color:#20dcff}
+#canvas .choiceCell[data-letter='B']::after{content:'B';color:#ff9a21}
+#canvas .choiceCell[data-letter='C']::after{content:'C';color:#55ff42}
+#canvas .choiceCell[data-letter='D']::after{content:'D';color:#ffe33c}
+#canvas .choiceCell.pending::after{content:none}
+#canvas .revealArt{position:absolute;top:43%;height:45%;width:38%;object-fit:contain;z-index:3}
+#canvas .revealArt.left{left:10%}#canvas .revealArt.right{right:10%}
+#canvas .hostedLogo{position:absolute;right:5%;bottom:1%;width:10%;height:10%;object-fit:contain;pointer-events:none}
+#canvas .scoreWrap{left:5%;right:5%;top:3%;bottom:3%;width:auto;transform:none}
+#canvas .scoreTitle{font-size:54px}#canvas .scoreSub{font-size:23px;margin-top:0}
+#canvas .scoreList{grid-auto-flow:column;grid-template-rows:repeat(10,minmax(0,1fr));grid-template-columns:1fr 1fr;height:77%;gap:8px 16px;margin-top:1%}
+#canvas .scoreRow{font-size:29px;padding:5px 16px;min-height:0;grid-template-columns:12% 1fr 15%;border-radius:10px}
+#canvas .scoreRow:nth-child(1){border-color:#ffc95d}#canvas .scoreRow:nth-child(2){border-color:#ddd}#canvas .scoreRow:nth-child(3){border-color:#c88850}
+#canvas .bottomBanner{font-size:21px;left:21%;right:21%}
+#canvas .topInfo .left{font-size:54px;white-space:nowrap}
+#canvas .topInfo .mid{font-size:27px}#canvas .topInfo .right{font-size:36px}
+aside{align-self:start;max-height:calc(100vh - 90px);overflow:auto}aside .hostControls{position:sticky;top:-14px;z-index:5;background:#162235;padding:4px 0 6px}#note{white-space:pre-line}
+body.tv #tvTools{opacity:.2}body.tv #tvTools:hover,body.tv #tvTools:focus-within{opacity:1}
+
+
+/* Step 49E3: private preview only. */
+#canvas .board .choiceCell:not(.pending)>span{font-size:inherit;max-height:100%;overflow:hidden;min-width:0;overflow-wrap:anywhere;line-height:1.08}
+body.tv{overflow:hidden}
+body.tv #tvTools{opacity:1}
+body.tv:fullscreen #tvTools,body.tv.tvFullscreen #tvTools{display:none}
+body.tv.tvFullscreen.audioBlocked #tvTools{display:flex}
+body.tv.tvFullscreen.audioBlocked #full{display:none}
+#previewAudio{font-size:14px}#previewAudio[hidden],#enableAudio[hidden]{display:none!important}
+
+/* STEP55A — choose startup mode before requesting full screen. */
+#hostingStartup[hidden]{display:none!important}body:not(.tv) #hostingStartup{display:none!important}#hostingStartup{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:20px;background:rgba(4,9,19,.96);overflow:auto}.hostingStartupPanel{width:min(660px,100%);padding:24px;border:1px solid #62758c;border-radius:16px;background:#162235;text-align:center;box-shadow:0 12px 40px #0008}.hostingStartupPanel h1{font-size:clamp(24px,5vw,40px);margin:0 0 8px}.hostingStartupPanel p{margin:8px 0 18px;color:#d9e9ff}.hostingOption{padding:16px;margin-top:12px;border:1px solid #62758c;border-radius:10px}.hostingOption h2{margin:0;font-size:22px}.hostingOption button{width:100%;font-weight:bold;min-height:48px}.hostingOption.self button{background:#2055a1}.hostingOption.professional button{background:#126338}body.tv.tvStartup #tvTools{display:none!important}body.tv.tvStartupDone:not(.audioBlocked) #tvTools{opacity:0}body.tv.tvStartupDone:not(.audioBlocked) #tvTools:hover,body.tv.tvStartupDone:not(.audioBlocked) #tvTools:focus-within{opacity:1}body.tv.tvStartupDone.audioBlocked #tvTools{opacity:1}
+/* Step 49E4: reuse Network Roulette grid and header. */
+#canvas .rouletteGrid{left:25%;right:25%;top:44%;height:42%;gap:7%}
+#canvas .rouletteChoice{color:white;font-size:56px;font-weight:1000}
+#canvas .rouletteHint{top:18%;height:21%}
+
+/* Step 49E4B: numeric clock and a separate pause label. */
+#canvas #hostedClock[data-paused="true"]{padding-bottom:22px;font-size:48px}
+#canvas #hostedClock[data-paused="true"]::after{content:"PAUSED";position:absolute;left:0;right:0;bottom:5px;font:900 17px Arial,sans-serif;color:#ffd36a;text-align:center;line-height:1}
+#previewTimers{margin:12px 0;padding:10px;border:1px solid #62758c;border-radius:7px}
+#previewTimers summary{cursor:pointer;font-weight:bold}
+#previewTimers label{display:block;margin:10px 0 2px}
+#previewTimers input{width:100%;padding:7px;color:white;background:#09111d;border:1px solid #62758c;border-radius:5px;font:inherit}
+#previewTimers small{display:block;color:#cbd5e1;line-height:1.4;margin-top:8px}
+
+/* Step 49E5: hosted media and six-choice layouts. */
+#canvas .choiceGrid.six{grid-template-rows:repeat(3,minmax(0,1fr));top:44%;height:43%;gap:4% 3.6%}
+#canvas .choiceGrid.mediaSide{left:53%;right:9%;grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr));top:43%;height:45%;gap:3%}
+#canvas .choiceGrid.mediaSide.six{grid-template-rows:repeat(6,minmax(0,1fr));gap:2%}
+#canvas .choiceCell[data-letter='E']{border-color:#b96cff}#canvas .choiceCell[data-letter='F']{border-color:#ff4f8f}
+#canvas .choiceCell[data-letter='E']::after{content:'E';color:#b96cff}#canvas .choiceCell[data-letter='F']::after{content:'F';color:#ff4f8f}
+#canvas .choiceGrid.mediaSide .choiceCell{padding:1% 4% 1% 12%}
+#canvas .choiceGrid.mediaSide .choiceCell.pending span{width:44px;height:44px;font-size:32px}
+#canvas .hostedPicture{position:absolute;left:9%;top:43%;width:41%;height:45%;display:flex;align-items:center;justify-content:center;gap:12px;overflow:hidden;background:#07101f;border:2px solid #39d7ff;border-radius:16px}
+#canvas .hostedPicture img{min-width:0;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+#canvas .hostedPicture.dual img{width:48%}
+#canvas .movieArea{position:absolute;left:9%;right:9%;top:19%;bottom:7%;display:grid;place-items:center;background:#000;border:2px solid #39d7ff;border-radius:14px;overflow:hidden}
+#canvas .movieArea video{width:100%;height:100%;object-fit:contain}
+#canvas .movieArea .movieMessage{font-size:58px;text-align:center;padding:40px;font-weight:bold}
+#canvas .finalOptions .rouletteChoice{min-width:0}
+#canvas .finalPrompt{position:absolute;left:10%;right:10%;top:20%;height:35%;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;font-size:50px;font-weight:900;padding:20px;background:#07101ddd;border:3px solid #39d7ff;border-radius:20px}
+#canvas .finalOptions{position:absolute;left:17%;right:17%;top:59%;height:25%;display:grid;grid-template-columns:1fr 1fr;gap:25px}
+#canvas .finalOptions .rouletteChoice{font-size:46px;padding:20px;white-space:normal}
+#canvas .finalAnswer{position:absolute;left:10%;right:10%;top:58%;height:18%;font-size:56px;font-weight:900;text-align:center;color:#9dffbe;display:grid;place-items:center;background:#092818dd;border:3px solid #9dffbe;border-radius:16px}
+#canvas .finalArt{position:absolute;left:38%;width:24%;top:77%;height:13%;object-fit:contain}
+#canvas .specialBadge{position:absolute;left:15%;right:15%;top:88%;height:4%;font-size:22px;text-align:center;font-weight:bold;color:#ffdd83}
+/* Step 49E6: balanced line wrapping, without changing the imported text. */
+#canvas .hostedPromptText{display:block;width:100%;min-width:0;white-space:pre-line;overflow-wrap:anywhere;text-wrap:balance;line-height:1.08}
+#canvas .choiceCell:not(.pending)>span{text-wrap:balance}
+#canvas .finalPrompt{overflow:hidden}
+#canvas .finalAnswer,#canvas .rouletteChoice,#canvas .movieMessage{text-wrap:balance}
+
+/* Step 50B — local automated registration */
+.welcomeWrap{position:absolute;inset:5% 12%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;text-shadow:0 3px 12px #000}.welcomeTitle{font-size:100px;font-weight:1000;color:#fff}.welcomeSub{font-size:35px;font-weight:900}.welcomeCount{font-size:48px;font-weight:900;color:#70eaff}.welcomeLocal{font-size:24px}.joinLarge,.joinSmall{background:#091525;border:3px solid #20dcff;border-radius:14px;text-align:center;padding:8px;color:white;font-weight:900}.joinLarge img{width:275px;height:275px;display:block}.joinLarge{font-size:34px;letter-spacing:.1em}.joinSmall{display:block;position:absolute;right:1.5%;top:1%;font-size:15px;z-index:4}.joinSmall img{width:100px;height:100px;display:block}.instructionJoin{display:block;position:absolute;right:1.6%;bottom:1.8%;top:auto;font-size:15px;z-index:6}.instructionJoin img{width:120px;height:120px;display:block}.instructionTeams{position:absolute;left:2%;bottom:2%;background:rgba(6,17,40,.84);border:3px solid #20dcff;border-radius:12px;padding:8px 14px;font:900 28px/1 Arial,Helvetica,sans-serif;color:#9eeaff;z-index:6}#canvas .scoreWrap{top:5%;right:10%}#canvas .scoreRow>div:nth-child(2){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* Step 50CC — full-height team roster, names only. */
+#canvas .topInfo .mid.hostedRoster{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:3px;padding:5px 12px;line-height:1.1}
+#canvas .hostedRosterLabel{font:900 17px/19px Arial,Helvetica,sans-serif;color:#9eeaff;white-space:nowrap;flex:none;text-align:center}
+#canvas .hostedRosterList{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;min-width:0;flex:none;overflow:hidden;font:900 24px/24px Arial,Helvetica,sans-serif}
+#canvas .hostedRosterList.numbers{font-size:22px}
+#canvas .hostedRosterRow{display:flex;justify-content:center;align-items:center;gap:12px;width:100%;height:24px;min-height:24px;white-space:nowrap;flex:none}
+#canvas .hostedRosterRow span{white-space:nowrap;flex:none;font:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* Step 51B — center up to ten teams; retain two columns for larger pages. */
+#canvas .scoreWrap.singleColumnScores{right:5%}
+#canvas .scoreList.singleColumn{grid-template-columns:minmax(0,1fr);width:calc((100% - 16px)/2);margin-left:auto;margin-right:auto}
+/* Step 52B: safe text bounds for hosted TV only. */
+#canvas .board .choiceCell:not(.pending){min-height:0;min-width:0;padding:5px 12px 5px 62px}
+#canvas .board .choiceCell:not(.pending)>span{flex:0 0 auto;width:100%;max-height:none;overflow:visible;line-height:1.16;padding:2px 0}
+#canvas .board .choiceCell:not(.pending)::after{left:12px;width:38px;text-align:center;font-size:30px;line-height:1.2}
+#canvas .board .choiceGrid.mediaSide .choiceCell:not(.pending)::after{font-size:25px}
+#canvas .board .choiceGrid.mediaSide .choiceCell:not(.pending){padding:4px 8px 4px 55px}
+#canvas .board .choiceGrid.withPicture .choiceCell:not(.pending){padding-left:60px}
+#canvas .hostedPromptText{flex:0 0 auto;line-height:1.16;padding:3px 0;max-height:none}
+#canvas .topInfo .right{padding:5px 10px;line-height:1.18}
+#canvas .topInfo .right .hostedHudText{display:block;flex:0 0 auto;white-space:nowrap;line-height:1.18}
+#canvas .finalAnswer{display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
+#canvas .finalWagerInstruction{color:#fff;background:#07101ddd;border-color:#39d7ff;font-size:44px}
+/* Step 52C: photo-ready final standings, no join QR or timed paging. */
+#canvas .finalStandings{position:absolute;inset:5% 7% 6%;display:block;overflow:hidden;text-shadow:0 3px 9px #000}
+#canvas .finalStandingsTitle{text-align:center;font-weight:900;font-size:57px;line-height:1.18;color:white}
+#canvas .finalStandingsSub{text-align:center;font-size:25px;font-weight:800;line-height:1.25;margin-top:7px;color:#d9e9ff}
+#canvas .finalStandingsList{position:absolute;left:4%;right:4%;top:18%;bottom:4%;display:flex;flex-direction:column;justify-content:center;gap:16px}
+#canvas .finalStandingRow{display:grid;grid-template-columns:12% minmax(0,1fr) 21%;align-items:stretch;min-height:0;min-width:0;border:2px solid #50cfff;background:linear-gradient(100deg,#153b75,#081629);border-radius:12px;font-weight:900;box-shadow:0 4px 18px #0008;overflow:hidden;height:calc((100% - 96px)/7);max-height:100px}
+#canvas .finalStandingRow.podium{height:29%;max-height:190px;border:3px solid var(--medal);background:linear-gradient(110deg,var(--medalDeep),#10192a 88%);box-shadow:0 0 22px var(--medalGlow),0 5px 20px #0009}
+#canvas .finalStandingRow.gold{--medal:#ffd464;--medalDeep:#795306;--medalGlow:#ffc03855}
+#canvas .finalStandingRow.silver{--medal:#e1ecff;--medalDeep:#4a5d77;--medalGlow:#c0dbff55}
+#canvas .finalStandingRow.bronze{--medal:#eeb085;--medalDeep:#713814;--medalGlow:#e9925555}
+#canvas .finalStandingRank,#canvas .finalStandingName,#canvas .finalStandingPoints{display:flex;align-items:center;justify-content:center;min-width:0;padding:8px 12px;overflow:hidden;line-height:1.13}
+#canvas .finalStandingName{justify-content:flex-start;padding:8px 24px}
+#canvas .finalStandingPoints{border-left:2px solid #ffffff55;font-variant-numeric:tabular-nums}
+#canvas .finalStandingRank{color:#9feeff}
+#canvas .podium .finalStandingRank{color:var(--medal);border-right:2px solid var(--medal)}
+#canvas .finalStandingPoints .finalStandingText,#canvas .finalStandingRank .finalStandingText{white-space:nowrap;overflow-wrap:normal;text-wrap:nowrap}
+#canvas .finalStandingText{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;text-wrap:balance;line-height:1.14}
+/* STEP53G3_V2 */
+#canvas .instructionArtwork{position:absolute;left:170px;top:60px;width:1260px;height:708.75px;object-fit:contain;z-index:1;display:block}
+#canvas .instructionJoin{position:absolute;left:auto;right:16px;top:auto;bottom:12px;width:144px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 4px;background:#091525;border:2px solid #20dcff;border-radius:10px;color:#fff;z-index:6;font:900 22px/1.2 Arial,Helvetica,sans-serif;overflow:hidden;white-space:nowrap}
+#canvas .instructionJoin img{width:132px;height:132px;display:block;flex:none}
+#canvas .instructionJoin>div{width:100%;text-align:center;font:900 20px/1.2 Arial,Helvetica,sans-serif;letter-spacing:0;white-space:nowrap}
+#canvas .instructionTeams{left:24px;bottom:12px;max-width:1300px;max-height:104px;overflow:hidden}
+
+/* STEP55D — private picture editing only. */
+#pictureEditPanel[hidden]{display:none!important}body.pictureEditing header>*:not(strong),body.pictureEditing aside>*:not(#pictureEditPanel){display:none!important}body.pictureEditing #pictureEditPanel{display:block}#pictureEditPanel label{display:block;margin:14px 0 6px}#pictureEditPanel select{width:100%}#pictureEditPanel h2{color:#7eeaff;margin-top:0}#pictureEditPanel p{line-height:1.4}#pictureEditStatus{color:#ffd36a;overflow-wrap:anywhere}#pictureEditSave{background:#126338}#canvas .pictureEditorOutline{position:absolute;z-index:2000;outline:4px dashed #ffd36a;cursor:move;touch-action:none;box-sizing:border-box}#canvas .pictureEditorHandle{position:absolute;right:-12px;bottom:-12px;width:32px;height:32px;background:#ffd36a;border:3px solid #09111d;border-radius:4px;cursor:nwse-resize;touch-action:none}#canvas img.layoutOverride{pointer-events:none}
+/* STEP55D2 — unified question workspace */
+body.pictureEditing main{grid-template-columns:minmax(0,1fr) minmax(350px,440px)}body.pictureEditing main>section{position:sticky;top:12px;align-self:start}body.pictureEditing aside{max-height:calc(100vh - 85px)}#questionEditor textarea,#questionEditor input,#questionEditor select{display:block;width:100%;background:#09111d;color:#fff;border:1px solid #62758c;border-radius:6px;padding:8px;font:inherit;margin-top:5px}#questionEditor textarea{min-height:66px;resize:vertical}#qeNotes{min-height:130px}#questionEditor .qeMedia{background:#0c1726;padding:12px;border-radius:8px;margin:12px 0}#questionEditor audio,#questionEditor video{width:100%;max-height:220px;margin-top:8px}#questionEditStatus{color:#ffd36a;white-space:pre-wrap;overflow-wrap:anywhere}#saveQuestionEdit{background:#126338}body.pictureEditing #pictureEditPanel h2{font-size:25px}@media(max-width:900px){body.pictureEditing main{grid-template-columns:1fr}body.pictureEditing main>section{position:static}body.pictureEditing aside{max-height:none}}
+/* STEP55D3 — unified review workflow, editor only. */
+#pictureEditPanel .qeHeading{font-size:15px;letter-spacing:.08em;color:#9eeaff;margin:18px 0 8px}#pictureEditPanel .qeGroup{border:1px solid #465d75;border-radius:9px;margin:8px 0;padding:10px;background:#101c2c}#pictureEditPanel .qeGroup summary{font-size:15px;font-weight:bold;cursor:pointer;color:#d9eaff;line-height:1.35}#pictureEditPanel .qeGroup[open] summary{margin-bottom:8px}#pictureEditPanel small{display:block;color:#c5d4e6;line-height:1.4}#pictureEditPanel hr{border:0;border-top:1px solid #465d75;margin:16px 0}#pictureEditPanel button{font-size:16px;min-height:44px}#saveQuestionEdit{font-size:18px!important}#previewWholeGame{background:#59358d}#pictureEditPanel #qePictures button{font-size:14px}#questionEditStatus{min-height:2.5em}#pictureEditPanel .qeAnswerRow{border-top:1px solid #35495d;padding-top:4px;margin-top:9px}
+/* STEP55E-I: private hosted visuals only. */
+#finalPrevious[hidden]{display:none!important}#finalPrevious{background:#273b55}
+#canvas .fullMovie{background:#000}#canvas .fullMovie .movieArea{inset:0;border:0;border-radius:0;background:#000}#canvas .fullMovie .movieArea video{object-fit:contain;width:100%;height:100%}
+#canvas .hostedSpeedBonus{position:absolute;inset:4% 5%;z-index:1100;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;padding:35px 55px;border:5px solid #ffd464;border-radius:28px;background:radial-gradient(ellipse at top,#30315c,#091426 70%);box-shadow:0 0 50px #000b;text-shadow:0 3px 10px #000;overflow:hidden;font-weight:900}
+#canvas .speedTitle{font-size:90px;color:#ffd464;line-height:1.08;text-align:center}#canvas .speedSubtitle{font-size:32px;color:#bdeaff;text-align:center}#canvas .speedRows{display:flex;flex:1;min-height:0;flex-direction:column;justify-content:center;gap:16px;padding:12px 0}#canvas .speedRow{display:grid;grid-template-columns:17% minmax(0,1fr) 22%;min-height:0;height:28%;border:3px solid var(--medal);border-radius:20px;background:linear-gradient(100deg,var(--deep),#0a172a);overflow:hidden}#canvas .speedRow.medal1{--medal:#ffd464;--deep:#795306}#canvas .speedRow.medal2{--medal:#e1ecff;--deep:#4a5d77}#canvas .speedRow.medal3{--medal:#eeb085;--deep:#713814}#canvas .speedRow>div{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:10px 18px;overflow:hidden}#canvas .speedRow .speedPlace{color:var(--medal)}#canvas .speedRow .speedTeam{justify-content:flex-start}#canvas .speedRow .speedPoints{color:#9dffbe;border-left:2px solid #ffffff55}#canvas .speedPoints span,#canvas .speedPlace span{white-space:nowrap}
+#canvas .individualPodium .finalStandingsTitle{font-size:100px}#canvas .individualPodium .finalStandingsSub{font-size:30px}#canvas .individualPodium .finalStandingsList{top:25%;bottom:8%}#canvas .individualPodium .finalStandingRow.podium{height:65%;max-height:420px;grid-template-columns:15% minmax(0,1fr) 24%;border-width:5px;border-radius:25px}
+</style></head><body><header><strong>ELITE SELF-HOST · PRIVATE PREVIEW</strong><button id="previewAudio" hidden>ENABLE PREVIEW AUDIO</button><button id="openTv" disabled>OPEN TV WINDOW</button><span id="hostedPulseStatus" style="font-size:11px;color:#b9c5d6" aria-live="off"></span><a id="hostConsoleLink" target="_blank" rel="noopener" hidden style="color:#70eaff">OPEN HOST CONTROLLER</a><a id="localJoin" target="_blank" rel="noopener" hidden style="color:#70eaff">LOCAL PLAYER TEST</a><button id="endLocal" disabled>END LOCAL TEST</button><label for="jumpSlot">TEST QUESTION</label><select id="jumpSlot" disabled aria-label="Test question"></select><button id="jumpGo" disabled>JUMP TO</button><button id="restart" disabled>RESTART PREVIEW</button></header><main><section><div id="frame"><div id="canvas"><div id="timer" hidden></div></div></div><p id="notice">Loading private game…</p></section><aside><section id="pictureEditPanel" hidden><h2>UNIFIED QUESTION EDITOR</h2><label for="pictureEditSlot">SELECT QUESTION</label><select id="pictureEditSlot"></select><h3 class="qeHeading">EDIT QUESTION</h3><div id="questionEditor"></div><details id="qePictures" class="qeGroup"><summary>QUESTION &amp; REFERENCE PICTURES</summary><p>Drag the picture or its yellow corner handle in the TV preview. Switch picture roles to adjust both before saving.</p><label for="pictureEditRole">Picture</label><select id="pictureEditRole"></select><button id="resumePictureEdit" type="button">EDIT SELECTED PICTURE</button><button id="pictureEditReset" type="button" disabled>RESET TO DEFAULT</button><p id="pictureEditStatus" role="status"></p><small>Check for overlap with other slide elements.</small></details><button id="saveQuestionEdit" type="button">SAVE QUESTION CHANGES</button><p id="questionEditStatus" role="status"></p><hr><h3 class="qeHeading">PREVIEW</h3><button id="previewQuestionEdit" type="button">PREVIEW QUESTION</button><button id="previewAnswerEdit" type="button">PREVIEW ANSWER</button><hr><button id="previewWholeGame" type="button">PREVIEW FULL GAME</button><small>Practice only — no registration or scoring. Reopen the preview after saving to see the latest edits.</small><hr><button id="startEditorMultiplayer" type="button">START MULTIPLAYER TEST</button><button id="endEditorTest" type="button" hidden>END LOCAL TEST</button><p id="editorTestStatus" role="status"></p></section><div id="phase">Loading…</div><h2 id="slot"></h2><p id="prompt"></p><p id="answer"></p><div class="hostControls"><button id="next" disabled>NEXT</button><button id="finalPrevious" type="button" hidden disabled>PREVIOUS RESULT</button><button id="stop" disabled>STOP / REVEAL</button><button id="pause" disabled>PAUSE / RESUME</button></div><details id="previewTimers"><summary>PREVIEW TIMERS (seconds)</summary>
+<label for="regularSeconds">Regular question</label><input id="regularSeconds" type="number" min="1" max="600" step="1" placeholder="Original QX (usually 120)">
+<label for="rouletteWagerSeconds">Roulette hint / wager</label><input id="rouletteWagerSeconds" type="number" min="1" max="600" step="1" placeholder="Original QX (20 or 60)">
+<label for="rouletteQuestionSeconds">Roulette question</label><input id="rouletteQuestionSeconds" type="number" min="1" max="600" step="1" placeholder="Original QX (150)">
+<label for="finalWagerSeconds">Final Wager decision</label><input id="finalWagerSeconds" type="number" min="1" max="600" step="1" placeholder="180 (original notes/video)">
+<label for="finalSubmitSeconds">Final typed answer</label><input id="finalSubmitSeconds" type="number" min="1" max="600" step="1" placeholder="Original QX (60)">
+<small>Blank = original slide timer (Final Wager decision uses the original 3-minute host instruction). Changes apply at the next category or JUMP TO / RESTART, not to an active countdown. Preview only; not saved.</small></details><p id="note"></p><p>Local answers and wagers are recorded. Scoring enabled; full recovery is not implemented. End local test before replaying questions.</p></aside></main><div id="tvTools"><button id="enableAudio" hidden>ENABLE AUDIO</button><button id="full">FULL SCREEN</button></div><section id="hostingStartup" hidden aria-label="Choose hosting mode"><div class="hostingStartupPanel"><h1>ELITE TRIVIA</h1><p>Choose your hosting setup</p><div class="hostingOption self"><h2>ELITE SELF-HOST</h2><p>Hosting directly on a venue television.</p><button type="button" id="startupSelf">ENABLE AUDIO &amp; FULL SCREEN</button></div><div class="hostingOption professional"><h2>ELITE HOST</h2><p>Move the browser to your extended display, then press F11.</p><button type="button" id="startupProfessional">CONTINUE WITHOUT FULL SCREEN</button></div></div></section><audio id="music" preload="auto"></audio><script>
+'use strict';
+const $=id=>document.getElementById(id), params=new URLSearchParams(location.search), key=params.get('key'), tv=params.get('tv')==='1', base='/api/admin/game-builder/hosted-drafts';
+const asset=id=>base+'/asset?'+new URLSearchParams({key,asset:id});
+let child=null, manifest=null, state=null, paused=false, remaining=0, due=0, lastSignature='', lastSent='', mediaSpec=null, audioEnabled=true, audioGeneration=0, tvReady=false, audioBlocked=false, audioComplete=false;
+const canvas=$('canvas'), audio=$('music');
+const pictureEditing=!tv&&params.get('edit')==='1', practice=!tv&&!pictureEditing&&params.get('practice')==='1';let savedLayouts={};
+async function layoutRequest(action,data={}){const r=await fetch(base+'/session/host',{method:'POST',headers:{'Content-Type':'application/json','X-Elite-Hosted-Test':'1'},body:JSON.stringify({action,key,...data}),cache:'no-store',signal:AbortSignal.timeout(7000)});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Picture layout unavailable');if(!j.layout||typeof j.layout!=='object'||Array.isArray(j.layout))throw Error('Invalid layout response');return j.layout;}
+function layoutsFor(index){return Object.fromEntries(['question','reference','final'].filter(r=>savedLayouts[index+':'+r]).map(r=>[r,savedLayouts[index+':'+r]]))}
+let hostedEvent=null, rosterBusy=false, checkpointBusy=false, checkpointError='', eventEnded=false, phaseBusy=false, phaseFailed=false;
+function joinUrl(){return base+'/session/player?'+new URLSearchParams({code:hostedEvent?.code||''})}
+async function sessionRequest(action,data={}){const r=await fetch(base+'/session/host',{method:'POST',headers:{'Content-Type':'application/json','X-Elite-Hosted-Test':'1'},body:JSON.stringify({action,...data}),cache:'no-store',signal:AbortSignal.timeout(7000)});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Hosted session unavailable');return action==='control_poll'?j.control:j.event}
+function teamCount(v){return `${v.teams?.length||0} REGISTERED TEAM${v.teams?.length===1?'':'S'}`}
+// Step 50CC: full-height roster, no count label while teams are listed.
+function updateHostedRoster(panel,v){
+ if(v.phase==='welcome'){panel.textContent=teamCount(v);return}
+ const pending=Array.isArray(v.pendingTeamNumbers)&&['timer','wager','final_wager','final_submit'].includes(v.phase);
+ const pendingSet=pending?new Set(v.pendingTeamNumbers.map(Number)):null;
+ const teams=[...(v.teams||[])].filter(t=>!pending||pendingSet.has(Number(t.number))).sort((a,b)=>a.number-b.number);
+ const tick=Math.max(0,Math.floor(Number(v.rosterPageTick)||0));
+ // The center HUD spans 46% of 1600px = 736px. Allow 56px for border, padding and margin.
+ const width=680;
+ const signature=JSON.stringify([pending,teams.map(t=>[t.number,t.name])]);
+ if(panel.dataset.rosterSignature===signature&&(panel.dataset.rosterPaged!=='true'||panel.dataset.rosterTick===String(tick)))return;
+ panel.dataset.rosterSignature=signature;panel.dataset.rosterTick=String(tick);panel.dataset.rosterPaged='false';
+ panel.classList.add('hostedRoster');panel.textContent='';
+ if(!teams.length){el('div','hostedRosterLabel',pending?(v.eligibleCount===0?'NO ELIGIBLE TEAMS':['wager','final_wager'].includes(v.phase)?'ALL DECISIONS LOCKED':'ALL TEAMS ANSWERED'):'NO REGISTERED TEAMS',panel);return}
+ let ctx=null;try{ctx=document.createElement('canvas').getContext('2d')}catch(e){}
+ function measure(text,font){
+  const chars=Array.from(text);const estimate=chars.reduce((n,c)=>n+(/[ilI1 .,]/.test(c)?font*.5:/[MW@#%]/.test(c)?font:font*.78),0);
+  let measured=NaN;try{if(ctx){ctx.font=`900 ${font}px Arial, Helvetica, sans-serif`;measured=ctx.measureText(text).width}}catch(e){}
+  return Math.ceil(Number.isFinite(measured)&&measured>0&&measured<=chars.length*font*1.5?measured:estimate)+8;
+ }
+ function pack(numbers){
+  const font=numbers?22:24;const rows=[];let row=[],used=0;
+  for(const t of teams){const text=numbers?'#'+t.number:String(t.name||'#'+t.number);const w=measure(text,font);
+   if(w>width)return null;
+   if(row.length&&used+12+w>width){rows.push(row);row=[];used=0}
+   used+=(row.length?12:0)+w;row.push(text);
+  }
+  if(row.length)rows.push(row);return rows;
+ }
+ let rows=pack(false),numbers=false;
+ if(!rows||rows.length>3){numbers=true;rows=pack(true);}
+ if(!rows){rows=teams.map(t=>['#'+t.number]);}
+ const pages=Math.ceil(rows.length/3),page=tick%pages;
+ panel.dataset.rosterPaged=String(pages>1);
+ const list=el('div','hostedRosterList'+(numbers?' numbers':''),null,panel);
+ for(const items of rows.slice(page*3,page*3+3)){const row=el('div','hostedRosterRow',null,list);for(const text of items)el('span','',text,row)}
+}
+function hostedJoinQR(v,parent,large=false,className){if(!v.joinCode)return;const panel=el('div',className||(large?'joinLarge':'piece joinSmall'),null,parent);const img=el('img','',null,panel);img.src=base+'/session/qr?'+new URLSearchParams({code:v.joinCode});img.alt='Local registration QR';el('div','',v.joinCode,panel);}
+function hostedWelcome(v){const board=el('div','piece board standard',null,canvas);Object.assign(board.style,{display:'block',inset:'0'});const wrap=el('div','welcomeWrap',null,board);el('div','welcomeTitle','ELITE TRIVIA',wrap);el('div','welcomeSub',v.practice?'PRACTICE PREVIEW — NO PLAYER REGISTRATION':'SCAN TO JOIN THE GAME',wrap);hostedJoinQR(v,wrap,true);el('div','welcomeSub',v.practice?'NEXT to review the game':'Enter your team name · One device per team',wrap);el('div','welcomeCount',teamCount(v),wrap).id='hostedTeamCount';el('div','welcomeLocal',v.practice?'PRIVATE PRACTICE · No scoring or player access':'LOCAL PREVIEW · QR works on this computer only',wrap);}function hostedOpening(v){const board=el('div','piece board standard',null,canvas);Object.assign(board.style,{display:'block',inset:'0'});const artwork=v.openingPicture||v.background;if(artwork){const im=el('img','instructionArtwork',null,board);im.src=asset(artwork);im.alt=v.question||'Opening instructions';}hostedJoinQR(v,board,false,'piece instructionJoin');el('div','piece instructionTeams',teamCount(v),board).id='hostedTeamCount';}
+
+
+function scale(){canvas.style.transform=`scale(${$('frame').clientWidth/1600})`}new ResizeObserver(scale).observe($('frame'));scale();
+function color(c,fallback='#fff'){if(!c)return fallback;if(c.state===2){const n=Number(c.value)>>>0;return `rgba(${(n>>>16)&255},${(n>>>8)&255},${n&255},${(n>>>24)/255})`}return ({35:'#fff',150:'#000',164:'#fff'})[c.knownColor]||fallback}
+function fit(n,box){n.style.maxHeight='none';n.style.flexShrink='0';n.style.lineHeight='1.16';let size=parseFloat(n.style.fontSize);while(size>12&&(n.scrollHeight>box.clientHeight-12||n.scrollWidth>box.clientWidth-12)){size-=1;n.style.fontSize=size+'px'}}
+function stageScale(){return 1}
+function fitText(el,maxPx,minPx){if(!el)return;const scale=stageScale();let size=Math.max(minPx*scale,maxPx*scale);const floor=minPx*scale;el.style.fontSize=`${size}px`;let guard=0;while(size>floor&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)&&guard<120){size-=1;el.style.fontSize=`${size}px`;guard++;}}
+function el(tag,cls,text,parent){const n=document.createElement(tag);n.className=cls;if(text!=null)n.textContent=String(text);if(parent)parent.append(n);return n}
+function fitHostedText(box,span,maxPx,minPx){
+ const css=getComputedStyle(box),available=Math.max(1,box.clientHeight-parseFloat(css.paddingTop||0)-parseFloat(css.paddingBottom||0)-6),width=Math.max(1,box.clientWidth-parseFloat(css.paddingLeft||0)-parseFloat(css.paddingRight||0)+1);
+ let size=maxPx;span.style.fontSize=size+'px';
+ while(size>minPx&&(span.scrollHeight>available||span.scrollWidth>width)){span.style.fontSize=(--size)+'px'}
+}
+function fitHostedChoice(cell,span,preferred){fitHostedText(cell,span,preferred??(cell.className.includes('compact')?42:60),12)}
+function fitHostedPrompt(box,maxPx,minPx){
+ const span=el('span','hostedPromptText',box.textContent);box.textContent='';box.append(span);
+ fitHostedText(box,span,maxPx,Math.min(minPx,12));
+}
+function hostedHud(parent,label){const box=el('div','right',null,parent),span=el('span','hostedHudText',label,box);fitHostedText(box,span,36,12);return box}
+function hostedBoard(v){
+ const board=el('div','piece board standard',null,canvas);Object.assign(board.style,{display:'block',inset:'0',overflow:'hidden'});
+ const header=el('div','topInfo questionHeader',null,board);el('div','left',v.phase==='reveal'?'0':v.timerSeconds,header).id='hostedClock';el('div','mid',teamCount(v),header).id='hostedTeamCount';hostedHud(header,v.pointLabel);
+ const q=el('div','questionBox',v.question,board);fitHostedPrompt(q,v.questionFont??58,26);
+ const reveal=v.phase==='reveal',correct=v.allChoices.find(c=>c.letter===v.correctLetter),six=v.allChoices.length===6;
+ const overlays=reveal?v.items.filter(x=>x.condition_raw===1&&['IQLib.Shape','IQLib.Picture'].includes(x.class)&&Object.values(x.assets||{}).length):[];
+ const picture=overlays[0]&&Object.values(overlays[0].assets)[0];const side=correct&&correct.number%2===0?'right':'left';
+ const grid=el('div','choiceGrid'+(v.allChoices.length===2?' two':'')+(six?' six':'')+(v.questionPicture?' mediaSide':''),null,board);
+ if(v.questionPicture){const panel=el('div','hostedPicture'+(picture?' dual':''),null,board);if(v.phase==='timer'||reveal){const im=el('img','questionPhoto',null,panel);im.id='hostedQuestionPhoto';im.dataset.pictureRole='question';if(v.pictureEffect&&!reveal)Object.assign(im.style,hostedPictureAppearance(v.timerSeconds,v.seconds));im.src=asset(v.questionPicture);im.alt='Question picture';}else el('div','', 'PICTURE APPEARS WHEN TIMER STARTS',panel);if(picture){const im=el('img','',null,panel);im.src=asset(picture.stream);im.alt='Answer explanation';im.dataset.pictureRole='reference';}}
+ else if(picture){grid.className+=' withPicture '+side;const im=el('img','revealArt '+(side==='right'?'left':'right'),null,board);im.src=asset(picture.stream);im.alt='Answer explanation';im.dataset.pictureRole='reference';}
+ for(const c of v.allChoices){if(picture&&!v.questionPicture&&((c.number%2===0?'right':'left')!==side))continue;
+  const shown=reveal||v.visible>=c.order;const cell=el('div','choiceCell'+(six||v.questionPicture?' compact':'')+(!shown?' pending':reveal?(c.letter===v.correctLetter?' correct':' incorrect'):''),null,grid);cell.dataset.letter=c.letter;const span=el('span','',shown?c.text:'?',cell);if(shown)fitHostedChoice(cell,span,c.font)
+ }
+ if(v.fallbackArt){const logo=v.items.find(x=>x.class==='IQLib.Shape'&&x.condition_raw===0&&Object.values(x.assets||{}).length);if(logo){const im=el('img','hostedLogo',null,board);im.src=asset(Object.values(logo.assets)[0].stream);im.alt='Elite Trivia';}}
+ el('div','bottomBanner',reveal?'CORRECT ANSWER':v.phase==='timer'?'ANSWER ON YOUR PHONE':'GET READY',board);
+ if(v.specialLabel)el('div','specialBadge',v.specialLabel,board);
+}
+function hostedMovie(v){const board=el('div','piece board standard'+(v.phase==='movie'?' fullMovie':''),null,canvas);Object.assign(board.style,{display:'block',inset:'0',overflow:'hidden'});if(v.phase==='movie'){const area=el('div','movieArea',null,board);const video=el('video','',null,area);video.id='hostedMovieVideo';video.playsInline=true;video.preload='auto';video.src=asset(v.video.id);video.addEventListener('error',()=>{if(movieNode===video)showAudioBlocked(true)});return}const header=el('div','topInfo questionHeader',null,board);el('div','left',v.seconds,header).id='hostedClock';el('div','mid','BIG SCREEN SCENE',header);hostedHud(header,'MOVIE');const area=el('div','movieArea',null,board);el('div','movieMessage',v.phase==='movie_ready'?'PAY ATTENTION — QUESTION COMING UP':'PAY ATTENTION — WATCH THE CLIP',area);el('div','bottomBanner',v.phase==='movie'?'WATCH AND LISTEN':v.phase==='movie_ready'?'HOST: NEXT FOR QUESTION':'HOST: NEXT TO PLAY MOVIE',board)}
+function hostedFinal(v){
+ const board=el('div','piece board standard',null,canvas);Object.assign(board.style,{display:'block',inset:'0',overflow:'hidden'});
+ const header=el('div','topInfo questionHeader',null,board);el('div','left',v.seconds,header).id='hostedClock';el('div','mid',teamCount(v),header).id='hostedTeamCount';hostedHud(header,'WAGER');
+ fitHostedPrompt(el('div','finalPrompt',v.question,board),v.questionFont??50,24);
+ if(v.phase==='final_wager'){fitHostedPrompt(el('div','finalAnswer finalWagerInstruction','MAKE YOUR WAGER ON YOUR PHONE',board),44,24)}
+ else if(v.phase==='final_submit'){fitHostedPrompt(el('div','finalAnswer','TYPE AND SUBMIT YOUR ANSWER',board),48,24)}
+ else{fitHostedPrompt(el('div','finalAnswer',v.finalAnswer,board),56,24);if(v.finalArt){const im=el('img','finalArt',null,board);im.src=asset(v.finalArt);im.alt='Answer image';im.dataset.pictureRole='final'}}
+ el('div','bottomBanner',v.phase==='final_wager'?'WAGER ON YOUR PHONE':v.phase==='final_submit'?'WAGERING CLOSED · SUBMIT YOUR ANSWER':'CORRECT ANSWER',board)
+}
+function hostedWager(v){
+ const board=el('div','piece board standard',null,canvas);Object.assign(board.style,{display:'block',inset:'0',overflow:'hidden'});
+ const header=el('div','topInfo questionHeader',null,board);el('div','left',v.seconds,header).id='hostedClock';el('div','mid',teamCount(v),header).id='hostedTeamCount';hostedHud(header,'WAGER');
+ const q=el('div','questionBox rouletteHint',v.question,board);fitHostedPrompt(q,54,24);
+ const grid=el('div','rouletteGrid',null,board);for(const label of v.wagerOptions){const item=el('div','rouletteChoice',label,grid),color={'0%':'#55ff42','50%':'#ffe33c','100%':'#ff4f8f'}[label];if(color){item.style.borderColor=color;item.style.color=color;}}
+ el('div','bottomBanner','MAKE YOUR WAGER NOW · 0%, 50% OR 100%',board);
+}
+// STEP55G: existing finalized awards only; no scoring actions.
+function currentSpeedAwards(){return !eventEnded&&state?.phase==='reveal'&&hostedEvent?.gameplay?.phase==='reveal'&&hostedEvent.gameplay.slot===state.index?(hostedEvent.speed_bonus_results||[]):[]}
+function hostedSpeedBonus(rows){
+ const panel=el('div','piece hostedSpeedBonus',null,canvas);
+ el('div','speedTitle','SPEED BONUS',panel);el('div','speedSubtitle','FASTEST CORRECT ANSWERS',panel);
+ const list=el('div','speedRows',null,panel);
+ for(const r of rows.slice(0,3)){
+  const row=el('div','speedRow medal'+r.place,null,list);
+  for(const [cls,value,max] of [['speedPlace',['1ST','2ND','3RD'][r.place-1],64],['speedTeam',r.name,66],['speedPoints','+'+r.bonus,80]]){
+   const box=el('div',cls,null,row),span=el('span','finalStandingText',value,box);fitHostedText(box,span,max,12);
+  }
+ }
+}
+// STEP55I: third, second, first, then all standings, including podium teams.
+function finalPodiumCount(n){return Math.min(3,Math.max(0,n))}
+function finalPageCount(n){return finalPodiumCount(n)+Math.max(1,Math.ceil(n/7))}
+function finalPageInfo(n,page){const count=finalPodiumCount(n);return page<count?{podium:true,first:count-page,limit:1}:{podium:false,first:1+(page-count)*7,limit:7}}
+function finalPageRows(teams,page){const f=finalPageInfo(teams.length,page);return teams.slice(f.first-1,f.first-1+f.limit)}
+function finalPageLabel(n,page){const f=finalPageInfo(n,page);return f.podium?['','FIRST PLACE','SECOND PLACE','THIRD PLACE'][f.first]:'FINAL STANDINGS'}
+function moveFinalPage(delta){if(eventEnded||phaseBusy||phaseFailed||checkpointBusy||state?.phase!=='scores'||!state.finalTeams)return;const total=finalPageCount(state.finalTeams.length);if(total<2)return;state.finalPage=(state.finalPage+delta+total)%total;publish()}
+function hostedFinalStandings(v){
+ const teams=[...(v.teams||[])].sort((a,b)=>b.score-a.score||(a.rank||a.number)-(b.rank||b.number));
+ const total=finalPageCount(teams.length),page=Math.max(0,Math.min(total-1,v.scorePage||0)),{podium,first}=finalPageInfo(teams.length,page);
+ const wrap=el('div','piece finalStandings'+(podium?' individualPodium':''),null,canvas);
+ el('div','finalStandingsTitle',finalPageLabel(teams.length,page),wrap);
+ const visible=finalPageRows(teams,page);
+ el('div','finalStandingsSub',teams.length?`${podium?'FINAL RESULTS':'PLACES '+first+'–'+(first+visible.length-1)}  ·  ${teams.length} TEAMS  ·  PAGE ${page+1}/${total}`:'NO TEAMS REGISTERED',wrap);
+ const list=el('div','finalStandingsList',null,wrap);
+ for(const [i,t] of visible.entries()){
+  const rank=first+i;
+  const row=el('div','finalStandingRow'+(podium?' podium '+['gold','silver','bronze'][rank-1]:''),null,list);
+  for(const [cls,value,max] of [['Rank',podium?rank+['st','nd','rd'][rank-1]:rank,podium?82:37],['Name',t.name,podium?100:36],['Points',t.score,podium?106:44]]){
+   const box=el('div','finalStanding'+cls,null,row),span=el('span','finalStandingText',value,box);
+   fitHostedText(box,span,max,12);
+  }
+ }
+}
+function hostedScores(v){if(v.finalResults){hostedFinalStandings(v);return}const wrap=el('div','piece scoreWrap',null,canvas);Object.assign(wrap.style,{display:'block',overflow:'hidden'});el('div','scoreTitle','SCOREBOARD',wrap);const teams=[...(v.teams||[])].sort((a,b)=>b.score-a.score||(a.rank||a.number)-(b.rank||b.number)),page=v.scorePage||0;el('div','scoreSub',`${teams.length} TEAMS · ${v.practice?"PRACTICE":"LOCAL TEST"} · PAGE ${page+1}/${Math.max(1,Math.ceil(teams.length/20))}`,wrap);const visibleTeams=teams.slice(page*20,page*20+20);const single=visibleTeams.length<=10;const list=el('div','scoreList'+(single?' singleColumn':''),null,wrap);if(single)wrap.classList.add('singleColumnScores');for(const t of visibleTeams){const row=el('div','scoreRow',null,list);el('div','rank','#'+t.number,row);el('div','',t.name,row);el('div','score',t.score,row)}if(!teams.length)el('div','smallMsg','No teams registered yet',wrap);hostedJoinQR(v,canvas);}
+// STEP55E: begin the existing picture effect after five seconds; finish with ten seconds left when possible.
+// Short override timers proportionally compress both margins to leave a reveal interval.
+function hostedPictureAppearance(total,seconds){
+ const duration=Math.max(1,Number(total)||1),left=Math.max(0,Math.min(duration,Number(seconds)||0));
+ const start=Math.min(5,duration*.4),finish=duration>15?10:duration*.25;
+ const p=Math.max(0,Math.min(1,(duration-left-start)/(duration-start-finish)));
+ if(p===0)return {opacity:'0',filter:'blur(18px) brightness(0.65)'};
+ if(p>=1)return {opacity:'1',filter:'none'};
+ return {opacity:String(Math.min(1,p*5)),filter:`blur(${(18*(1-p)**2).toFixed(2)}px) brightness(${(.65+.35*p).toFixed(3)})`};
+}
+// STEP55D: 1600 × 900 private picture layout overrides, shared with TV.
+function applyPictureLayout(v){
+ const positions=v.pictureLayouts||{};
+ for(const im of canvas.querySelectorAll('img[data-picture-role]')){
+  const r=positions[im.dataset.pictureRole];if(!r)continue;
+  const board=im.closest('.board'),panel=im.closest('.hostedPicture');if(!board)continue;
+  if(panel){const placeholder=document.createElement('img');placeholder.alt='';placeholder.style.visibility='hidden';placeholder.setAttribute('aria-hidden','true');im.replaceWith(placeholder);if(!panel.querySelector('img[data-picture-role]'))panel.style.visibility='hidden';}
+  board.append(im);im.classList.add('layoutOverride');Object.assign(im.style,{position:'absolute',left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px',right:'auto',bottom:'auto',maxWidth:'none',maxHeight:'none',objectFit:'contain',zIndex:'3'});
+ }
+}
+function draw(view){
+ const sig=JSON.stringify([view.slide,view.phase,view.visible,view.phase==='scores'?view.teams:null,view.scorePage,view.finalResults,view.joinCode,view.pictureLayouts,view.speedAwards]);
+ if(sig!==lastSignature){lastSignature=sig;canvas.querySelectorAll('.piece').forEach(n=>n.remove());
+  canvas.style.backgroundImage=view.background?`url("${asset(view.background)}")`:'none';
+  if(view.phase==='welcome'){canvas.style.backgroundImage=view.background?`url("${asset(view.background)}")`:'url(/assets/slides/question_bg.png)';hostedWelcome(view)}else if(view.phase==='opening'){canvas.style.backgroundImage=view.openingBackdrop?`url("${asset(view.openingBackdrop)}")`:'none';hostedOpening(view)}
+  else if(['question','choices','timer','reveal'].includes(view.phase)){if(!view.fallbackArt)canvas.style.backgroundImage=`url("/assets/slides/question_bg.png"),url("${asset(view.background)}")`;hostedBoard(view)}
+  else if(['movie_intro','movie','movie_ready'].includes(view.phase)){hostedMovie(view)}
+  else if(['final_wager','final_submit','final_reveal'].includes(view.phase)){hostedFinal(view)}
+  else if(view.phase==='wager'){canvas.style.backgroundImage=`url("/assets/slides/roulette_bg.png"),url("${asset(view.background)}")`;hostedWager(view)}
+  else if(view.phase==='scores'){canvas.style.backgroundImage=`url("/assets/slides/self_host_category_bg.png"),url("${asset(view.background)}")`;hostedScores(view)}
+  else if(view.phase==='end'){const n=el('div','piece','GAME COMPLETE',canvas);Object.assign(n.style,{inset:'0',fontSize:'64px'})}
+  else {for(const it of view.items){const g=it.geometry,p=it.properties_raw, kind=it.class; if(!(g.width>0&&g.height>0))continue;
+  if(kind==='IQLib.SoundItem'||kind==='IQLib.VideoItem')continue;
+  const n=document.createElement('div');n.className='piece';Object.assign(n.style,{left:g.left+'px',top:g.top+'px',width:g.width+'px',height:g.height+'px',zIndex:it.z_index+1});
+  const ref=Object.values(it.assets||{})[0];if(ref&&['IQLib.Shape','IQLib.Picture'].includes(kind)){const img=document.createElement('img');img.src=asset(ref.stream);img.alt='';n.append(img);canvas.append(n);continue}
+  const isTextShape=kind==='IQLib.TextShape'; if(!['IQLib.Answer','IQLib.QuestionText','IQLib.TextShape'].includes(kind))continue;
+  const f=p[isTextShape?'_font':'TextItem+m_font']||{}, t=document.createElement('div');t.className='copy';t.textContent=p[isTextShape?'_text':'TextItem+m_text']||'';t.style.fontFamily=`"${String(f.Name||'Arial').replace(/["\\]/g,'')}", Arial, sans-serif`;t.style.fontSize=(Number(f.Size)||48)*4/3+'px';t.style.fontWeight=(f.Style&1)?'bold':'normal';t.style.color=color(p[isTextShape?'_textColor':'TextItem+m_textColor']);t.style.textShadow='2px 3px 4px #000';
+  if(kind==='IQLib.Answer'){n.classList.add('choice');if(view.phase==='reveal')n.classList.add('correct');const l=document.createElement('span');l.className='letter';l.textContent=String.fromCharCode(64+p.m_nAnswer);n.append(l);const c=p.m_gradient?._color2;if(c&&view.phase!=='reveal')n.style.background=`linear-gradient(135deg,#162535,${color(c,'#35475a')})`;}
+  n.append(t);canvas.append(n);fit(t,n);
+ }}
+ applyPictureLayout(view);
+ if(view.phase==='reveal'&&view.speedAwards?.length)hostedSpeedBonus(view.speedAwards);
+ }
+ const count=$('hostedTeamCount');if(count)updateHostedRoster(count,view);
+ const clock=$('hostedClock');if(clock){
+ if(['question','choices','timer','reveal'].includes(view.phase))clock.textContent=view.phase==='reveal'?'0':view.phase==='timer'?view.seconds:view.timerSeconds;
+ if(['wager','movie_intro','movie','movie_ready','final_wager','final_submit','final_reveal'].includes(view.phase))clock.textContent=view.seconds;
+ clock.dataset.paused=String(!!view.paused&&['question','choices','timer','wager','reveal','movie','final_wager','final_submit'].includes(view.phase));
+ }
+ $('timer').hidden=true;
+ const photo=$('hostedQuestionPhoto');if(photo&&view.questionPicture){const look=view.pictureEffect&&view.phase==='timer'?hostedPictureAppearance(view.timerSeconds,view.seconds):{opacity:'1',filter:'none'};Object.assign(photo.style,look);}
+ syncMovie(view.video,view.paused,tv||!tvReady);
+ // Only the chosen display owns the media element.
+ if(tv||!tvReady)syncAudio(view.audio,view.paused);else syncAudio(null,false);
+}
+let lastPaused=false, pendingPlay=false, playToken=0;
+function showAudioBlocked(blocked){audioBlocked=blocked;document.body.classList.toggle('audioBlocked',blocked);$('enableAudio').hidden=!blocked;$('previewAudio').hidden=!blocked||tvReady}
+function clearAudio(){audioGeneration++;playToken++;pendingPlay=false;audioComplete=false;audio.pause();audio.removeAttribute('src');audio.load();mediaSpec=null;showAudioBlocked(false)}
+function syncAudio(spec,isPaused){
+ const old=mediaSpec?.id;lastPaused=isPaused;
+ if(!spec){if(old)clearAudio();return}
+ mediaSpec=spec;
+ if(old!==spec.id){const g=++audioGeneration;playToken++;pendingPlay=false;audioComplete=false;showAudioBlocked(false);
+  audio.src=asset(spec.id);audio.load();audio.addEventListener('loadedmetadata',()=>{if(g!==audioGeneration||!mediaSpec)return;const pos=mediaSpec.start+(mediaSpec.elapsed||0);const end=Math.min(mediaSpec.end,Number.isFinite(audio.duration)?audio.duration:mediaSpec.end);if(pos>=end){audioComplete=true;audio.pause();return}audio.currentTime=Math.min(pos,Math.max(0,end-.05));if(!lastPaused)attemptAudio()},{once:true});
+ }
+ if(isPaused){audio.pause();return}
+ if(audio.readyState>=1&&!audio.ended&&audio.currentTime<spec.end)attemptAudio();
+}
+function attemptAudio(force=false){
+ if(!audioEnabled||!mediaSpec||lastPaused||audioComplete||pendingPlay||(!force&&audioBlocked)||!audio.paused||audio.readyState<1)return;
+ const token=++playToken;pendingPlay=true;
+ audio.play().then(()=>{if(token===playToken){showAudioBlocked(false);if(lastPaused||!mediaSpec)audio.pause()}}).catch(e=>{if(token===playToken&&e.name!=='AbortError')showAudioBlocked(true)}).finally(()=>{if(token===playToken)pendingPlay=false});
+}
+audio.addEventListener('timeupdate',()=>{if(mediaSpec&&audio.currentTime>=mediaSpec.end){audioComplete=true;audio.pause()}});
+audio.addEventListener('ended',()=>{audioComplete=true});
+let movieNode=null,moviePending=false,movieBlocked=false,movieLast=null;
+function syncMovie(spec,isPaused,owner){
+ const video=spec?$('hostedMovieVideo'):null;
+ if(movieNode!==video){if(movieNode)movieNode.pause();movieNode=video;moviePending=false;movieBlocked=false;}
+ if(!video){movieLast=null;return}movieLast={spec,isPaused,owner};video.muted=!owner;
+ if(video.readyState>=1){const target=spec.start+spec.elapsed;const end=Math.min(spec.end,Number.isFinite(video.duration)?video.duration:spec.end);if(target>=end){video.pause();return}if(Math.abs(video.currentTime-target)>1.5)video.currentTime=Math.max(0,Math.min(end-.05,target));}
+ if(isPaused){video.pause();return}if(movieBlocked||moviePending||!video.paused)return;
+ moviePending=true;video.play().then(()=>{if(movieNode!==video){video.pause();return}movieBlocked=false;if(movieLast?.isPaused)video.pause()}).catch(()=>{if(movieNode===video){movieBlocked=true;showAudioBlocked(true)}}).finally(()=>{if(movieNode===video)moviePending=false});
+}
+function enableAudio(){audioEnabled=true;showAudioBlocked(false);attemptAudio(true);movieBlocked=false;if(movieLast)syncMovie(movieLast.spec,movieLast.isPaused,movieLast.owner)}
+$('enableAudio').onclick=enableAudio;$('previewAudio').onclick=enableAudio;
+async function fullScreen(){try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch(e){/* browser may require an explicit click; F11 remains available */}}
+$('full').onclick=()=>{enableAudio();fullScreen()};
+function chooseHostingStartup(useFullscreen){if(!tv||$('hostingStartup').hidden)return;$('hostingStartup').hidden=true;document.body.classList.remove('tvStartup');document.body.classList.add('tvStartupDone');enableAudio();if(useFullscreen)fullScreen()}
+$('startupSelf').onclick=()=>chooseHostingStartup(true);$('startupProfessional').onclick=()=>chooseHostingStartup(false);
+document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('tvFullscreen',!!document.fullscreenElement));
+
+if(tv){document.body.classList.add('tv');$('canvas').style.background='#000';window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===window.opener&&e.data?.type==='elite-preview-view')draw(e.data.view)});if(window.opener){document.body.classList.add('tvStartup');$('hostingStartup').hidden=false;window.opener.postMessage({type:'elite-preview-ready'},location.origin);setInterval(()=>{if(window.opener&&!window.opener.closed)window.opener.postMessage({type:'elite-preview-wake'},location.origin)},250)}else {$('enableAudio').hidden=false;$('enableAudio').textContent='Open from host preview';$('enableAudio').disabled=true;}}
+else {
+const getSlide=n=>manifest.slides.find(s=>s.slide===n);const slot=()=>manifest.slots[state.index];const question=()=>getSlide(slot()?.slides.question||slot()?.slides.wager_question);// STEP53G2: resolve artwork from the current private draft.
+let OPENING_SLIDES=[];
+function resolveOpeningSlides(m){
+ const first=Number(m.slots[0].slides.category), w=m.source_canvas.width,h=m.source_canvas.height;
+ return m.slides.filter(x=>x.role==='intro_or_rules'&&Number(x.slide)<first).sort((a,b)=>a.slide-b.slide).map(x=>{
+  const pictures=(x.items||[]).filter(i=>['IQLib.Picture','IQLib.Shape'].includes(i.class)&&i.geometry?.width>=w*.75&&i.geometry?.height>=h*.75&&Object.values(i.assets||{}).some(a=>a?.stream));
+  const pic=pictures.sort((a,b)=>(b.z_index||0)-(a.z_index||0))[0];
+  const ref=pic&&(pic.assets.m_imageProxy||pic.assets.m_shapeImageProxy||Object.values(pic.assets)[0]);
+  return {slide:x.slide,title:x.question?.text||'',host_notes:x.host_notes||'',background:x.background?.stream||'',picture:ref?.stream||''};
+ });
+}
+function hasOpeningSlides(){return OPENING_SLIDES.length>0}function openingSlide(){return OPENING_SLIDES[state?.openingIndex||0]||null}const choices=()=>slot()?.choices||[];const hintSlide=()=>getSlide(slot()?.slides?.roulette_hint);const movieSlide=()=>getSlide(slot()?.slides?.movie_instruction);const finalSlot=()=>!!slot()?.slides?.typed_submission;
+function wagerOptions(h){return h.answers.filter(a=>a.active_geometry).map(a=>String(a.wager_percentage_raw)+'%')}
+function readOverride(id){const value=String($(id).value??'').trim();if(!value)return null;const n=Number(value);return Number.isInteger(n)&&n>=1&&n<=600?n:null}
+function duration(s){return Number(s?.settings_raw?.['Slide+m_answerTime'])||0}
+function questionDuration(){return state.questionSeconds}
+function wagerDuration(){return state.wagerSeconds}
+function enterWager(){change('wager',wagerDuration()*1000)}
+async function syncPhase(phase,ms,isPaused=false){
+ if(practice)return true;
+ if(phaseBusy||phaseFailed||eventEnded)return false;phaseBusy=true;
+ for(const id of ['next','stop','pause','jumpGo','restart','endLocal'])$(id).disabled=true;
+ try{const e=await sessionRequest('phase',{event_id:hostedEvent.id,rev:hostedEvent.gameplay.rev,slot:state.index,phase,ms:Math.max(0,Math.round(ms)),paused:isPaused});hostedEvent=e;return true}
+ catch(e){phaseFailed=true;due=0;audio.pause();if(movieNode)movieNode.pause();$('notice').textContent='Input state not confirmed. Test stopped; end the event using END LOCAL TEST or the registration console. '+e.message;return false}
+ finally{phaseBusy=false;$('endLocal').disabled=false}
+}
+async function change(phase,ms=0){if(!await syncPhase(phase,ms))return;state.phase=phase;paused=false;if(!practice&&['timer','wager','final_wager','final_submit'].includes(phase))ms=hostedEvent.gameplay.remaining_ms;due=ms||phase==='choices'||['timer','wager','final_wager','final_submit'].includes(phase)?performance.now()+ms:0;remaining=ms;publish()}
+
+function welcome(){state={index:0,phase:'welcome',visible:0};paused=false;change('welcome')}
+async function refreshRoster(){if(rosterBusy||checkpointBusy||phaseBusy||phaseFailed||eventEnded||!hostedEvent)return;rosterBusy=true;try{const e=await sessionRequest('status');if(e?.id!==hostedEvent.id){$('notice').textContent='Local event ended or expired. Reopen preview to start a new event.';paused=true;due=0;eventEnded=true;return}if(!phaseBusy&&!phaseFailed&&e.gameplay.rev===hostedEvent.gameplay.rev){hostedEvent=e;publish()}}catch(e){$('notice').textContent='Registration connection: '+e.message}finally{rosterBusy=false}}
+async function saveScores(){if(practice){if(state.index===manifest.slots.length-1){state.finalTeams=[];state.finalPage=0;await change('scores',0)}else{state.scoreDuration=5;await change('scores',5000)}return;}if(checkpointBusy)return;checkpointBusy=true;due=0;remaining=0;checkpointError='';publish();try{const isFinal=state.index===manifest.slots.length-1;if(isFinal){const locked=await sessionRequest('lock',{event_id:hostedEvent.id});if(locked?.id!==hostedEvent.id)throw Error('Event unavailable');hostedEvent=locked}const e=await sessionRequest('checkpoint',{event_id:hostedEvent.id,slot:state.index});if(e?.id!==hostedEvent.id)throw Error('Event unavailable');hostedEvent=e;if(isFinal){state.finalTeams=e.teams.map(t=>({...t}));state.finalPage=0;await change('scores',0)}else{state.scoreDuration=5*Math.max(1,Math.ceil(e.teams.length/20));await change('scores',state.scoreDuration*1000)}}catch(e){checkpointError=e.message;$('notice').textContent='Checkpoint not saved. NEXT retries: '+e.message}finally{checkpointBusy=false;publish()}}
+
+function enter(index){state={index,phase:'category',visible:0};paused=false;if(index>=manifest.slots.length){change('end');return}$('jumpSlot').value=String(index);const hint=hintSlide();state.questionSeconds=readOverride(hint?'rouletteQuestionSeconds':'regularSeconds')??duration(question());state.wagerSeconds=hint?(readOverride('rouletteWagerSeconds')??duration(hint)):0;state.finalWagerSeconds=readOverride('finalWagerSeconds')??180;state.finalSubmitSeconds=readOverride('finalSubmitSeconds')??duration(getSlide(slot().slides.typed_submission));change('category')}
+function startChoices(){state.visible=1;change('choices',2000);}
+function videoItem(s){return s?.items.find(it=>it.class==='IQLib.VideoItem'&&it.assets?.m_videoProxy?.stream)}
+function movieDuration(){const item=videoItem(movieSlide());return (Number(item.properties_raw._end)-Number(item.properties_raw._start||0))/10000000}
+function advance(){switch(state.phase){case 'welcome':if(hasOpeningSlides()){state.phase='opening';state.openingIndex=0;paused=false;due=0;remaining=0;publish()}else enter(0);break;case 'opening':if((state.openingIndex||0)<OPENING_SLIDES.length-1){state.openingIndex=(state.openingIndex||0)+1;publish()}else enter(0);break;case 'category':if(finalSlot())change('final_wager',state.finalWagerSeconds*1000);else if(hintSlide())enterWager();else if(movieSlide())change('movie_intro');else change('question');break;case 'movie_intro':change('movie',movieDuration()*1000);break;case 'movie':change('movie_ready');break;case 'movie_ready':case 'wager':change('question');break;case 'choices':state.visible++;if(state.visible>=choices().length)change('timer',questionDuration()*1000);else change('choices',2000);break;case 'timer':reveal();break;case 'final_wager':change('final_submit',state.finalSubmitSeconds*1000);break;case 'final_submit':change('final_reveal');break;case 'final_reveal':saveScores();break;case 'reveal':if(!state.bonusShown&&currentSpeedAwards().length){state.bonusShown=true;publish()}else saveScores();break;case 'scores':if(state.finalTeams){moveFinalPage(1)}else enter(state.index+1);break;}}
+// Step 53B: local server bridge. Use the existing buttons, never duplicate scoring.
+let controlBusy=false,controlReceipt=null,controlSerial=0,controlLastSnapshot='',controlError='';
+const controlBoot=crypto.getRandomValues(new Uint32Array(2)).join('-');
+for(const id of ['next','stop','pause','jumpGo','endLocal'])$(id).addEventListener('click',()=>{controlSerial++},true);
+function controlSnapshot(){
+ const ready=!!(state&&hostedEvent&&!phaseBusy&&!phaseFailed&&!checkpointBusy&&!eventEnded&&!pulseError);
+ return {rev:hostedEvent?.gameplay?.rev??0,stamp:[controlBoot,controlSerial,state?.index??0,state?.phase??'waiting',state?.visible??0,state?.finalPage??0,state?.bonusShown?1:0,paused?1:0].join(':'),buttons:Object.fromEntries(['next','stop','pause'].map(id=>[id,ready&&!$(id).disabled]))};
+}
+async function pollHostControl(){
+ if(controlBusy||!hostedEvent||!state||eventEnded)return;
+ controlBusy=true;
+ try{
+  const eid=hostedEvent.id, snapshot=controlSnapshot(), sentAt=performance.now();
+  const j=await sessionRequest('control_poll',{event_id:eid,snapshot,receipt:controlReceipt});
+  controlReceipt=null;controlLastSnapshot=JSON.stringify(snapshot);controlError='';
+  const cmd=j?.command;
+  if(cmd){
+   const current=controlSnapshot();
+   const matches=hostedEvent?.id===eid&&!eventEnded&&current.rev===cmd.snapshot.rev&&current.stamp===cmd.snapshot.stamp&&['next','stop','pause'].every(id=>current.buttons[id]===cmd.snapshot.buttons[id])&&performance.now()-sentAt<cmd.ttl_ms&&current.buttons[cmd.action]===true&&['next','stop','pause'].includes(cmd.action);
+   controlReceipt={id:cmd.id,status:matches?'dispatched':'rejected'};
+   if(matches){try{$(cmd.action).click()}catch(e){controlReceipt.status='rejected'}}
+  }
+ }catch(e){controlError=String(e.message||e);/* Never retry a command. */}
+ finally{controlBusy=false}
+}
+// Step 53D: one rate-limited scheduler, multiple wake sources. No command in a wake signal.
+let pulseTick=-Infinity,pulseRoster=-Infinity,pulseControl=-Infinity,pulseError='',pulseWorker=null,pulseChannel=null;
+function hostedPulse(){
+ if(practice){if(state&&!eventEnded)tick();return;}
+ if(!state||!hostedEvent||eventEnded)return;
+ const now=performance.now();
+ if(now-pulseTick>=90){
+  pulseTick=now;
+  try{tick();pulseError=''}catch(e){pulseError=String(e.message||e);console.error('Hosted preview tick failed:',e)}
+ }
+ if(now-pulseRoster>=1000){pulseRoster=now;void refreshRoster()}
+ // Let the existing phase request finish before advertising a new state.
+ // Do not recursively issue polls; receipt and phase changes get the next scheduled pulse.
+ if(!phaseBusy&&!controlBusy&&now-pulseControl>=250&&
+    (now-pulseControl>=500||controlReceipt||JSON.stringify(controlSnapshot())!==controlLastSnapshot)){
+  pulseControl=now;void pollHostControl();
+ }
+ const d=$('hostedPulseStatus');
+ if(d){d.textContent='Preview tick '+new Date().toLocaleTimeString()+(document.hidden?' · background':' · visible')+(pulseError?' · UI error: '+pulseError:'')+(controlError?' · control error: '+controlError:'')+(phaseFailed?' · phase failed':'')+(phaseBusy?' · phase request pending':'')}
+}
+function startHostedPulse(){
+ setInterval(hostedPulse,100);
+ try{
+  const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'],{type:'text/javascript'}));
+  pulseWorker=new Worker(url);URL.revokeObjectURL(url);pulseWorker.onmessage=()=>hostedPulse();
+  pulseWorker.onerror=()=>{pulseWorker?.terminate();pulseWorker=null};
+ }catch(e){/* Ordinary scheduler and peer wake signals remain available. */}
+ try{pulseChannel=new BroadcastChannel('elite-hosted-local-wake-v1');pulseChannel.onmessage=e=>{if(e.data?.type==='wake'&&e.data.event_id===hostedEvent?.id)hostedPulse()}}catch(e){}
+ document.addEventListener('visibilitychange',hostedPulse);window.addEventListener('focus',hostedPulse);
+ window.addEventListener('pagehide',()=>{pulseWorker?.terminate();pulseChannel?.close()},{once:true});
+ hostedPulse();
+}
+function reveal(){state.visible=choices().length;change('reveal')}
+function autoAdvancePhase(phase){return ['choices','movie','wager','final_wager'].includes(phase)}
+function tick(){if(!state||phaseBusy||phaseFailed||eventEnded)return;if(!paused&&due&&performance.now()>=due&&autoAdvancePhase(state.phase))advance();publish()}
+function secondsLeft(){return Math.max(0,Math.ceil((paused?remaining:due-performance.now())/1000))}
+function soundSpec(s,d){
+ const left=paused?remaining:due-performance.now();
+ if(!Number.isFinite(left)||left<=0||!Number.isFinite(d)||d<=0)return null;
+ const sound=s?.items.find(it=>it.class==='IQLib.SoundItem'),id=sound?.assets?.m_binaryProxy?.stream;
+ if(!id)return null;
+ const start=(sound.properties_raw._start||0)/10000000;
+ const end=Math.min((sound.properties_raw._end||Number.MAX_SAFE_INTEGER)/10000000,start+d);
+ const elapsed=Math.max(0,d-left/1000);
+ return end>start&&start+elapsed<end?{id,start,end,elapsed}:null;
+}
+function view(){const phase=state.phase,seconds=secondsLeft(),common={phase,seconds,paused,speedAwards:state.bonusShown?currentSpeedAwards():[],questionFont:slot()?.editor_question_font??null,pictureLayouts:layoutsFor(state.index),visible:state.visible,items:[],allChoices:[],audio:null,question:'',correctLetter:null,teams:phase==='scores'&&state.finalTeams?state.finalTeams:(hostedEvent?.teams||[]),finalResults:phase==='scores'&&!!state.finalTeams,pendingTeamNumbers:hostedEvent?.gameplay?.phase===phase?hostedEvent.gameplay.pending_team_numbers:undefined,eligibleCount:hostedEvent?.gameplay?.eligible_count,rosterPageTick:Math.floor(performance.now()/4000),joinCode:hostedEvent?.code||'',practice,scorePage:phase==='scores'&&state.finalTeams?state.finalPage:phase==='scores'?Math.min(Math.max(0,Math.ceil((hostedEvent?.teams.length||0)/20)-1),Math.floor(Math.max(0,state.scoreDuration-seconds)/5)):0};
+ if(phase==='welcome')return {...common,slide:0,background:OPENING_SLIDES[0]?.background||''};
+ if(phase==='opening'){const o=openingSlide();return {...common,slide:o?.slide||0,background:o?.background||'',openingPicture:o?.picture||'',openingBackdrop:OPENING_SLIDES[0]?.picture?OPENING_SLIDES[0].background||'':'',openingIndex:state.openingIndex||0,openingCount:OPENING_SLIDES.length,question:o?.title||'',hostNotes:o?.host_notes||''};}
+ if(phase==='end')return {...common,slide:0};
+ if(common.finalResults)return {...common,slide:0,joinCode:''};
+ if(phase==='wager'){const h=hintSlide();return {...common,slide:h.slide,question:h.question.text,wagerOptions:wagerOptions(h),background:h.background?.stream,audio:soundSpec(h,wagerDuration())}}
+ if(['movie_intro','movie','movie_ready'].includes(phase)){const m=movieSlide(),item=videoItem(m);return {...common,slide:m.slide,background:m.background?.stream,seconds:phase==='movie_intro'?Math.ceil(movieDuration()):seconds,video:phase==='movie'?{id:item.assets.m_videoProxy.stream,start:(item.properties_raw._start||0)/10000000,end:item.properties_raw._end/10000000,elapsed:Math.max(0,movieDuration()-(paused?remaining:due-performance.now())/1000)}:null}}
+ if(['final_wager','final_submit','final_reveal'].includes(phase)){const f=slot(),slide=getSlide(phase==='final_wager'?f.slides.wager_question:phase==='final_submit'?f.slides.typed_submission:f.slides.reveal);return {...common,slide:slide.slide,background:slide.background?.stream,question:f.question.replace(/Write your answer on your final slip\./i,'').trim(),wagerOptions:phase==='final_wager'?f.wager_choices:[],finalAnswer:phase==='final_reveal'?f.accepted_answers[0]:null,finalArt:phase==='final_reveal'?slide.items.find(i=>i.class==='IQLib.Shape'&&i.assets?.m_shapeImageProxy)?.assets.m_shapeImageProxy.stream:null,audio:phase==='final_reveal'?null:soundSpec(slide,phase==='final_wager'?state.finalWagerSeconds:state.finalSubmitSeconds)}}
+ const s=phase==='category'?getSlide(slot().slides.category):question(),empty=phase==='scores',qitems=s?.items||[],nums=choices().slice(0,state.visible).map(c=>c.number);
+ const items=empty?[]:qitems.filter(it=>{if(it.class==='IQLib.Answer')return phase==='reveal'?String.fromCharCode(64+it.properties_raw.m_nAnswer)===slot().correct_letter:nums.includes(it.properties_raw.m_nAnswer);if(it.condition_raw===1)return phase==='reveal';if(it.condition_raw!=null&&it.condition_raw!==0)return false;return !['IQLib.SoundItem','IQLib.VideoItem'].includes(it.class)}).map(it=>{const p=it.properties_raw;return{class:it.class,condition_raw:it.condition_raw,geometry:it.geometry,z_index:it.z_index,assets:it.assets,properties_raw:Object.fromEntries(['_font','_text','_textColor','TextItem+m_text','TextItem+m_font','TextItem+m_textColor','m_nAnswer','m_gradient'].filter(k=>k in p).map(k=>[k,p[k]]))}});
+ const settings=question().settings_raw,max=Number(settings['Slide+m_points'])||0,low=Number(settings['Slide+m_pointsLow'])||0;const photo=question().items.find(i=>i.class==='IQLib.Picture'&&i.assets?.m_imageProxy?.stream);const bonus=[1,2,3].map(i=>Number(settings['Slide+_bonus'+i])||0);const specialLabel=bonus.some(Boolean)?`SPEED BONUS · +${bonus.join(' / +')} POINTS`:photo&&low!==max?'FASTEST ANSWER · '+low+'–'+max+' POINTS':'';
+ return {...common,question:empty?'':slot().question,allChoices:empty?[]:choices().map((c,i)=>({number:c.number,order:i+1,letter:String.fromCharCode(64+c.number),font:slot().editor_answer_fonts?.[i]??null,text:phase==='reveal'||i<state.visible?c.text:''})),correctLetter:phase==='reveal'?slot().correct_letter:null,timerSeconds:questionDuration(),pointLabel:hintSlide()?'--':low&&low!==max?`${low}–${max} PTS`:`${max} PTS`,fallbackArt:false,slide:s.slide,items,background:empty?getSlide(slot().slides.category).background?.stream:s.background?.stream,questionPicture:photo?.assets.m_imageProxy.stream,pictureEffect:!!Number(photo?.properties_raw.m_effect),specialLabel,audio:phase==='timer'?soundSpec(s,questionDuration()):null};}
+function publish(){if(!state||phaseBusy||phaseFailed)return;if(tvReady&&(!child||child.closed)){tvReady=false;lastSent=''}const v=view();draw(v);const sig=JSON.stringify([v.slide,v.phase,v.visible,v.seconds,v.paused,v.teams,v.joinCode,v.scorePage,v.finalResults,v.rosterPageTick,v.pendingTeamNumbers,v.speedAwards]);if(tvReady&&child&&!child.closed&&sig!==lastSent){lastSent=sig;child.postMessage({type:'elite-preview-view',view:v},location.origin);}const phase=state.phase,s=['welcome','opening'].includes(phase)?null:slot();const finalResults=v.finalResults; $('finalPrevious').hidden=!finalResults;$('finalPrevious').disabled=!finalResults||eventEnded||checkpointBusy||finalPageCount(v.teams.length)<2;$('next').textContent=finalResults&&finalPageCount(v.teams.length)>1?'NEXT · '+finalPageLabel(v.teams.length,(v.scorePage+1)%finalPageCount(v.teams.length)):phase==='reveal'&&currentSpeedAwards().length&&!state.bonusShown?'NEXT · SPEED BONUS':phase==='reveal'&&state.bonusShown?'NEXT · SCOREBOARD':'NEXT';$('phase').textContent=phase.toUpperCase()+(paused?' · PAUSED':(['timer','final_submit'].includes(phase)&&hostedEvent?.gameplay?.eligible_count>0&&hostedEvent.gameplay.pending_team_numbers.length===0?' · ALL ANSWERS LOCKED — REVEAL WHEN READY':['timer','final_submit'].includes(phase)&&v.seconds===0?' · TIME UP — REVEAL WHEN READY':''));$('slot').textContent=s?s.slot+' · '+s.category:phase==='welcome'?(practice?'Welcome · practice only':'Welcome · registration open'):phase==='opening'?`Instruction ${Math.min((state.openingIndex||0)+1,OPENING_SLIDES.length)} of ${OPENING_SLIDES.length}`:'Complete';$('prompt').textContent=phase==='opening'?(openingSlide()?.title||'Opening instructions'):!s?'':phase==='wager'?hintSlide().question.text:phase.startsWith('movie')?movieSlide().question.text:s.question;$('answer').textContent=phase==='opening'?(state.openingIndex===OPENING_SLIDES.length-1?'NEXT starts the first category':'NEXT shows the next instruction slide'):!s?'':phase==='wager'?'NEXT closes wagering':phase.startsWith('movie')?'Movie plays before question':finalSlot()?'Accepted: '+s.accepted_answers.join(' / '):'Correct: '+s.correct_letter+' — '+s.correct_answer;$('note').textContent=phase==='opening'?(openingSlide()?.host_notes||''):!s?'':phase==='category'?getSlide(s.slides.category).host_notes||'':phase==='wager'?hintSlide().host_notes||'':phase.startsWith('movie')?movieSlide().host_notes||'':s.host_notes||'';$('next').disabled=paused||checkpointBusy||eventEnded||(finalResults&&finalPageCount(v.teams.length)===1)||!['welcome','opening','category','wager','question','timer','reveal','scores','movie_intro','movie_ready','final_wager','final_submit','final_reveal'].includes(phase);$('stop').disabled=paused||checkpointBusy||eventEnded||!['timer','movie','final_wager','final_submit'].includes(phase);$('pause').disabled=finalResults||phase==='end'||phase==='welcome'||phase==='opening'||checkpointBusy||!!checkpointError||eventEnded;$('restart').disabled=!practice||phaseBusy||checkpointBusy||eventEnded;$('jumpGo').disabled=(!practice&&finalResults)||checkpointBusy||eventEnded;if(phase==='opening')$('next').textContent=(state.openingIndex===OPENING_SLIDES.length-1?'NEXT · START GAME':'NEXT');$('pause').textContent=paused?'RESUME':'PAUSE / RESUME'}
+$('finalPrevious').onclick=()=>{controlSerial++;moveFinalPage(-1)};
+document.addEventListener('keydown',e=>{if(tv||pictureEditing||e.defaultPrevented||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||state?.phase!=='scores'||!state.finalTeams||eventEnded)return;if(e.target?.closest?.('input,textarea,select,button,a,[contenteditable],[role=button]'))return;if(['Space','ArrowRight','ArrowLeft'].includes(e.code)){e.preventDefault();if(e.code==='ArrowLeft')$('finalPrevious').click();else if(!$('next').disabled)$('next').click();}});
+document.addEventListener('keydown',e=>{
+ if(e.code!=='Space'||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented||state?.phase!=='category'||$('next').disabled)return;
+ if(e.target?.closest?.('input,textarea,select,button,a,[contenteditable],[role=button]'))return;
+ e.preventDefault();$('next').click();
+});
+$('endLocal').onclick=async()=>{if(checkpointBusy||phaseBusy||!hostedEvent||eventEnded||!confirm('End this local test and invalidate team access?'))return;try{await sessionRequest('end',{event_id:hostedEvent.id});eventEnded=true;paused=true;due=0;$('endLocal').disabled=true;$('localJoin').hidden=true;hostedEvent=null;publish();$('notice').textContent='Local test ended. Reopen preview for a new event.'}catch(e){$('notice').textContent=e.message}};$('next').onclick=()=>{enableAudio();if(paused)return;if(state.phase==='question')startChoices();else advance()};$('stop').onclick=()=>{if(!paused&&['timer','movie','final_wager','final_submit'].includes(state.phase))advance()};$('pause').onclick=async()=>{if(state.phase==='end'||phaseBusy||phaseFailed)return;const nextPaused=!paused,ms=nextPaused?(due?Math.max(0,due-performance.now()):0):remaining;if(!await syncPhase(state.phase,ms,nextPaused))return;paused=nextPaused;remaining=!practice&&['timer','wager','final_wager','final_submit'].includes(state.phase)?hostedEvent.gameplay.remaining_ms:ms;due=paused?0:((remaining||['timer','final_submit','wager','final_wager'].includes(state.phase))?performance.now()+remaining:0);if(!paused&&!due&&autoAdvancePhase(state.phase))advance();publish()};$('restart').onclick=()=>{if(checkpointBusy||eventEnded)return;enableAudio();welcome()};document.addEventListener('keydown',e=>{if(tv||e.defaultPrevented||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;const tag=(document.activeElement?.tagName||'').toUpperCase();if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(tag))return;if(e.code==='Space'&&['welcome','opening','category'].includes(state?.phase)){e.preventDefault();if(!$('next').disabled)$('next').click();}});$('jumpGo').onclick=()=>{const index=Number($('jumpSlot').value);if(checkpointBusy||phaseBusy||phaseFailed||eventEnded||(!practice&&state?.finalTeams)||!manifest||!Number.isInteger(index)||index<0||index>=manifest.slots.length||!manifest.slots[index])return;enableAudio();enter(index)};$('openTv').onclick=()=>{if(child&&!child.closed){child.focus();return}tvReady=false;lastSent='';child=window.open(location.pathname+'?'+new URLSearchParams({key,tv:'1'}),'elitePrivateTV','popup,width=1280,height=720');if(!child)$('notice').textContent='Allow popups to open the TV window.'};window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==child)return;if(e.data?.type==='elite-preview-ready'){tvReady=true;lastSent='';syncAudio(null,false);publish()}else if(e.data?.type==='elite-preview-wake'){hostedPulse()}});window.addEventListener('beforeunload',()=>{if(child&&!child.closed)child.close()});
+// STEP55D: editing uses the actual renderer but never attaches a local event.
+let editorRole='',editorDirty=false,editorSaving=false,editorSequence=0;
+const stagedPictures=new Map();
+const editorSlot=$('pictureEditSlot'),roleSelect=$('pictureEditRole'),editStatus=$('pictureEditStatus');
+function editorKey(){return editorSlot.value+':'+editorRole}
+function editorMessage(s){editStatus.textContent=s}
+function editorButtons(){const pending=stagedPictures.get(editorRole);$('pictureEditReset').disabled=!editorRole||editorSaving||!(pending?pending.rectangle:savedLayouts[editorKey()]);editorSlot.disabled=editorSaving;roleSelect.disabled=editorSaving||!editorRole;for(const id of ['saveQuestionEdit','previewQuestionEdit','previewAnswerEdit','previewWholeGame'])$(id).disabled=editorSaving;$('resumePictureEdit').disabled=editorSaving||!editorRole;}
+function stagePicture(rectangle){if(!editorRole||editorSaving)return;const prior=stagedPictures.get(editorRole);const expected=prior?prior.expected:(savedLayouts[editorKey()]||null);if(JSON.stringify(rectangle)===JSON.stringify(expected))stagedPictures.delete(editorRole);else stagedPictures.set(editorRole,{expected,rectangle});editorDirty=stagedPictures.size>0;editMessage(editorDirty?'Unsaved picture changes. Click SAVE QUESTION CHANGES.':questionDirty?'Unsaved question changes.':'No unsaved changes.');}
+function editorState(phase){const index=Number(editorSlot.value);state={index,phase,visible:manifest.slots[index].choices?.length||0,questionSeconds:0,finalWagerSeconds:180,finalSubmitSeconds:60};state.questionSeconds=duration(question());paused=false;remaining=0;due=0;}
+function getEditorView(phase){editorState(phase);const v=view();v.audio=null;v.pictureEffect=false;v.seconds=v.timerSeconds||0;return v;}
+function editorRoles(){const f=manifest.slots[Number(editorSlot.value)],roles=[];if(f.slides.typed_submission){const v=getEditorView('final_reveal');if(v.finalArt)roles.push(['final','Final answer reference picture']);}else{const v=getEditorView('reveal');if(v.questionPicture)roles.push(['question','Question picture']);if(v.items.some(x=>x.condition_raw===1&&['IQLib.Shape','IQLib.Picture'].includes(x.class)&&Object.values(x.assets||{}).length))roles.push(['reference','Answer reference picture']);}return roles;}
+function editorSelectSlot(){const roles=editorRoles();roleSelect.replaceChildren();for(const [id,label] of roles){const o=el('option','',label,roleSelect);o.value=id}editorRole=roles[0]?.[0]||'';roleSelect.value=editorRole;stagedPictures.clear();editorDirty=false;renderPictureEditor();}
+function imageStageRect(im){const r=im.getBoundingClientRect(),c=canvas.getBoundingClientRect(),s=c.width/1600;let w=r.width/s,h=r.height/s,x=(r.left-c.left)/s,y=(r.top-c.top)/s;const ratio=im.naturalWidth/im.naturalHeight;if(!Number.isFinite(ratio)||ratio<=0||!w||!h)return null;if(w/h>ratio){const n=h*ratio;x+=(w-n)/2;w=n}else{const n=w/ratio;y+=(h-n)/2;h=n}return{x,y,w,h};}
+function integerRect(r){const x=Math.max(0,Math.min(1580,Math.round(r.x))),y=Math.max(0,Math.min(880,Math.round(r.y)));return{x,y,w:Math.max(20,Math.min(1600-x,Math.round(r.w))),h:Math.max(20,Math.min(900-y,Math.round(r.h)))};}
+function editorBoxStyle(n,r){Object.assign(n.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});}
+function setupEditorOverlay(im,seq){
+ if(seq!==editorSequence||!im.isConnected)return;const r=imageStageRect(im);if(!r){editorMessage('Image could not be loaded.');return;}
+ const outline=el('div','pictureEditorOutline',null,canvas);editorBoxStyle(outline,r);const handle=el('div','pictureEditorHandle',null,outline);handle.title='Drag to resize, maintaining proportions';outline.title='Drag picture to move';let drag=null;
+ outline.addEventListener('pointerdown',e=>{if(editorSaving||e.button!==0)return;e.preventDefault();const rect=imageStageRect(im);if(!rect)return;drag={x:e.clientX,y:e.clientY,r:rect,resize:e.target===handle};outline.setPointerCapture(e.pointerId);});
+ outline.addEventListener('pointermove',e=>{if(!drag||editorSaving)return;const scale=canvas.getBoundingClientRect().width/1600,dx=(e.clientX-drag.x)/scale,dy=(e.clientY-drag.y)/scale,a=drag.r;let b={...a};
+  if(drag.resize){const ratio=a.w/a.h,delta=(dx+dy/ratio)/(1+1/(ratio*ratio));const min=Math.max(20,20*ratio),max=Math.min(1600-a.x,(900-a.y)*ratio);b.w=Math.max(Math.min(min,max),Math.min(max,a.w+delta));b.h=b.w/ratio;}
+  else{b.x=Math.max(0,Math.min(1600-a.w,a.x+dx));b.y=Math.max(0,Math.min(900-a.h,a.y+dy));}
+  const rectangle=integerRect(b);stagePicture(rectangle);editorBoxStyle(outline,rectangle);
+  if(!im.classList.contains('layoutOverride')){applyPictureLayout({pictureLayouts:{[editorRole]:rectangle}});}
+  editorBoxStyle(im,rectangle);editorMessage('Picture adjustment staged — save question changes.');editorButtons();
+ });
+ const finish=()=>{drag=null};outline.addEventListener('pointerup',finish);outline.addEventListener('pointercancel',finish);
+}
+function renderPictureEditor(){const seq=++editorSequence;canvas.querySelectorAll('.pictureEditorOutline').forEach(n=>n.remove());lastSignature='';
+ if(!editorRole){const v=getEditorView(manifest.slots[Number(editorSlot.value)].slides.typed_submission?'final_submit':'timer');draw(v);editorMessage('No editable question or answer reference picture on this question.');editorButtons();return;}
+ const v=getEditorView(editorRole==='question'?'timer':editorRole==='final'?'final_reveal':'reveal');if(editorDirty){v.pictureLayouts={...v.pictureLayouts};for(const [role,pending] of stagedPictures){if(pending.rectangle)v.pictureLayouts[role]=pending.rectangle;else delete v.pictureLayouts[role];}}draw(v);
+ const im=canvas.querySelector('img[data-picture-role="'+editorRole+'"]');if(!im){editorMessage('No editable picture on this screen.');editorButtons();return;}
+ if(im.complete&&im.naturalWidth)setupEditorOverlay(im,seq);else{im.addEventListener('load',()=>setupEditorOverlay(im,seq),{once:true});im.addEventListener('error',()=>{if(seq===editorSequence)editorMessage('Image could not be loaded.')},{once:true});}
+ editorMessage(stagedPictures.size?`${stagedPictures.size} picture adjustment(s) staged — save question changes.`:savedLayouts[editorKey()]?'Saved layout loaded.':'Default layout. Drag picture or its lower-right corner.');editorButtons();
+}
+function startPictureEditor(){document.body.classList.add('pictureEditing');$('pictureEditPanel').hidden=false;for(const [i,s] of manifest.slots.entries()){const o=el('option','',s.slot+' — '+s.category,editorSlot);o.value=String(i)}const requested=Number(params.get('slot'));editorSlot.value=Number.isInteger(requested)&&requested>=0&&requested<24?String(requested):'0';let lastSlot=editorSlot.value;
+ editorSlot.onchange=()=>{if(editorSaving||((editorDirty||questionDirty)&&!confirm('Discard all unsaved changes to this question?'))){editorSlot.value=lastSlot;return}lastSlot=editorSlot.value;editorSelectSlot();showQuestionFields()};
+ roleSelect.onchange=()=>{if(editorSaving){roleSelect.value=editorRole;return}editorRole=roleSelect.value;renderPictureEditor()};
+ $('pictureEditReset').onclick=()=>{stagePicture(null);renderPictureEditor()};
+ $('qePictures').addEventListener('toggle',()=>{if($('qePictures').open&&editorRole&&!editorSaving)renderPictureEditor()});
+ window.addEventListener('beforeunload',e=>{if(editorDirty){e.preventDefault();e.returnValue=''}});editorSelectSlot();showQuestionFields();initUnifiedEditor();
+}
+
+// STEP55D2 — question workspace, no live session is created here.
+let questionEdits={},questionDirty=false,questionSaving=false,mediaCards=[],objectUrls=[];
+const qe=$('questionEditor'),qeStatus=$('questionEditStatus');
+function editMessage(s){qeStatus.textContent=s}
+function dirtyQuestion(){questionDirty=true;editMessage('Unsaved question changes. Save before switching questions or starting a game.');}
+function editField(parent,label,value,kind='text'){const l=el('label','',label,parent),n=document.createElement(kind==='textarea'?'textarea':'input');if(kind!=='textarea')n.type=kind;n.value=value??'';l.append(n);n.addEventListener('input',dirtyQuestion);return n}
+function editFont(parent,label,value){const n=editField(parent,label,value,'number');n.min=12;n.max=110;n.step=1;n.placeholder='Automatic';return n}
+function mediaTargetsFor(q){const out=[];for(const role of ['question','roulette_hint','wager_question','typed_submission','movie_instruction']){const slide=getSlide(q.slides[role]);if(!slide)continue;const kind=role==='movie_instruction'?'mp4':'mp3',proxy=kind==='mp4'?'m_videoProxy':'m_binaryProxy',cls=kind==='mp4'?'IQLib.VideoItem':'IQLib.SoundItem';const item=slide.items.find(i=>i.class===cls&&i.assets?.[proxy]?.stream);if(item)out.push({role:role+':'+kind,kind,item});}return out}
+function stopEditMedia(){for(const c of mediaCards)c.player.pause();}
+function clearEditMedia(){stopEditMedia();for(const u of objectUrls)URL.revokeObjectURL(u);objectUrls=[];mediaCards=[];}
+function editGroup(id,label,open=false){const group=el('details','qeGroup',null,qe);group.id=id;group.open=open;el('summary','',label,group);return group;}
+function showQuestionFields(keepOpen=false){const opened=keepOpen?new Set(Array.from(qe.querySelectorAll('details[open]'),n=>n.id)):new Set(['qeTextGroup']);clearEditMedia();const pictures=$('qePictures');pictures.remove();qe.replaceChildren();const textGroup=editGroup('qeTextGroup','QUESTION TEXT & FONT SIZE',opened.has('qeTextGroup'));const answersGroup=editGroup('qeAnswersGroup','ANSWERS, FONT SIZES & CORRECT ANSWER',opened.has('qeAnswersGroup'));const q=manifest.slots[Number(editorSlot.value)],existing=questionEdits[editorSlot.value]||{};qe.dataset.slot=editorSlot.value;const questionField=editField(textGroup,'Question text',q.question,'textarea');questionField.id='qeQuestion';const font=editFont(textGroup,'Question font (TV pixels; blank = auto)',q.editor_question_font);font.id='qeFont';
+ if(q.slides.typed_submission){const a=editField(answersGroup,'Accepted answers (one per line)',q.accepted_answers.join('\n'),'textarea');a.id='qeAccepted';}
+ else{const correct=el('label','','Correct answer',answersGroup),select=el('select','',null,correct);select.id='qeCorrect';for(const [i,c] of q.choices.entries()){const letter=String.fromCharCode(64+c.number),o=el('option','',letter,select);o.value=letter;const row=el('div','qeAnswerRow',null,answersGroup);const n=editField(row,letter+' — Answer',c.text,'textarea');n.dataset.choice=String(i);const f=editFont(row,letter+' font (blank = auto)',q.editor_answer_fonts?.[i]);f.dataset.answerFont=String(i)}select.value=q.correct_letter;select.onchange=dirtyQuestion;}
+ qe.append(pictures);
+ const musicGroup=editGroup('qeMusicGroup','MP3 · MUSIC',opened.has('qeMusicGroup')),movieGroup=editGroup('qeMovieGroup','MP4 · MOVIE CLIPS',opened.has('qeMovieGroup'));const notesGroup=editGroup('qeNotesGroup','PRIVATE HOST NOTES',opened.has('qeNotesGroup'));const note=editField(notesGroup,'Private host notes',q.host_notes||'','textarea');note.id='qeNotes';
+ const targets=mediaTargetsFor(q);if(!targets.some(t=>t.kind==='mp3'))el('p','','No imported music on this question.',musicGroup);if(!targets.some(t=>t.kind==='mp4'))el('p','','No imported movie on this question.',movieGroup);
+ for(const t of targets){const card=el('section','qeMedia',null,t.kind==='mp3'?musicGroup:movieGroup),p=t.item.properties_raw,proxy=t.kind==='mp4'?'m_videoProxy':'m_binaryProxy',id=t.item.assets[proxy].stream;el('strong','',t.role.split(':')[0].replaceAll('_',' ').toUpperCase()+' · '+t.kind.toUpperCase(),card);const file=el('input','',null,card);file.type='file';file.accept=t.kind==='mp4'?'.mp4,video/mp4':'.mp3,audio/mpeg';file.setAttribute('aria-label','Replace '+t.kind);const start=editField(card,'Start (seconds)',Number(p._start||0)/1e7,'number'),end=editField(card,'End (seconds)',Number(p._end||0)/1e7||'','number');for(const f of [start,end]){f.min=0;f.step='.1';}const player=el(t.kind==='mp4'?'video':'audio','',null,card);player.controls=true;player.preload='metadata';player.src=asset(id);const btn=el('button','','PREVIEW MEDIA RANGE',card);btn.type='button';const c={...t,id,file,start,end,player,changed:false,replacement:null,loading:false};mediaCards.push(c);for(const f of [start,end])f.addEventListener('input',()=>{c.changed=true;});
+ file.onchange=()=>{const f=file.files[0];if(!f)return;if(!f.name.toLowerCase().endsWith('.'+t.kind)||f.size<1||f.size>256*1024*1024){file.value='';editMessage('Choose a valid '+t.kind+' file (max 256 MB).');return;}stopEditMedia();c.changed=true;c.replacement=f;c.loading=true;dirtyQuestion();const u=URL.createObjectURL(f);objectUrls.push(u);player.src=u;start.value='0';end.value='';};
+ player.onloadedmetadata=()=>{c.loading=false;if(c.replacement&&Number.isFinite(player.duration)){end.value=String(Math.floor(Math.min(player.duration,3600)*1000)/1000)}else if((!Number(end.value)||Number(end.value)>player.duration)&&Number.isFinite(player.duration)){end.value=String(Math.floor(Math.min(player.duration,3600)*1000)/1000)} };
+ player.onerror=()=>{c.loading=false;if(c.replacement)editMessage('Browser could not decode replacement '+t.kind+'. Select a different file.');};
+ function range(){const a=Number(start.value),b=Number(end.value);if(!start.value.trim()||!end.value.trim()||!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<=a||b-a>3600||!Number.isFinite(player.duration)||b>player.duration+.05)throw Error('Choose a valid media start/end within the loaded file.');return[a,b]};c.range=range;
+ btn.onclick=async()=>{try{const [a,b]=range();stopEditMedia();player.currentTime=a;await player.play();}catch(e){editMessage(e.message)}};player.ontimeupdate=()=>{if(player.currentTime>=Number(end.value)&&Number(end.value)>0)player.pause()};
+ }
+ questionDirty=false;editMessage('Edit any section, then save all changes before previewing.');
+}
+async function editRequest(action,data){const r=await fetch(base+'/session/host',{method:'POST',headers:{'Content-Type':'application/json','X-Elite-Hosted-Test':'1','X-Elite-Question-Edit':'1'},body:JSON.stringify({action,key,...data}),cache:'no-store',signal:AbortSignal.timeout(60000)});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Question edit failed');return j}
+async function uploadEditMedia(c){const file=c.replacement,upload=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');let j;for(let offset=0;offset<file.size;offset+=512*1024){const bytes=new Uint8Array(await file.slice(offset,offset+512*1024).arrayBuffer());let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));editMessage('Uploading '+file.name+' — '+Math.round(100*(offset+bytes.length)/file.size)+'%');j=await editRequest('edit_upload',{upload,kind:c.kind,offset,chunk:btoa(raw),last:offset+bytes.length===file.size});if(j.offset!==offset+bytes.length)throw Error('Upload incomplete');}if(!j?.id)throw Error('Missing uploaded media ID');return j.id}
+function questionControlsBusy(b){questionSaving=b;editorSaving=b;for(const n of qe.querySelectorAll('input,textarea,select,button'))n.disabled=b;editorButtons();}
+async function saveQuestionEdit(){if(questionSaving||editorSaving)return;if(!questionDirty&&!editorDirty){editMessage('No unsaved changes. Ready to preview.');return;}const index=Number(editorSlot.value),q=manifest.slots[index],expected=questionEdits[String(index)]||null;let textSaved=false,picturesSaved=0;questionControlsBusy(true);stopEditMedia();try{if(questionDirty){const font=n=>{if(!n.value.trim())return null;const v=Number(n.value);if(!Number.isInteger(v)||v<12||v>110)throw Error('Font size must be 12–110 or blank.');return v;};const edit={question:$('qeQuestion').value.trim(),notes:$('qeNotes').value,choices:Array.from(qe.querySelectorAll('[data-choice]'),n=>n.value.trim()),correct:$('qeCorrect')?.value||null,accepted:$('qeAccepted')?$('qeAccepted').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean):[],question_font:font($('qeFont')),answer_fonts:Array.from(qe.querySelectorAll('[data-answer-font]'),font),media:{...(expected?.media||{})}};if(!edit.question||edit.choices.some(x=>!x)||q.slides.typed_submission&&!edit.accepted.length)throw Error('Question and all answers must be filled in.');const pending=mediaCards.filter(c=>c.changed).map(c=>({c,range:c.range()}));stopEditMedia();for(const {c,range:[start,end]} of pending){const id=c.replacement?await uploadEditMedia(c):c.id;edit.media[c.role]={id,start,end};}const j=await editRequest('edit_save',{slot:index,expected,edit});manifest=j.draft.manifest;questionEdits=j.draft.question_edits||{};questionDirty=false;textSaved=true;showQuestionFields(true);questionControlsBusy(true);}
+ for(const [role,pending] of Array.from(stagedPictures)){editMessage('Saving '+role+' picture layout…');savedLayouts=await layoutRequest('layout_save',{slot:index,role,expected:pending.expected,rectangle:pending.rectangle});stagedPictures.delete(role);picturesSaved++;editorDirty=stagedPictures.size>0;}
+ renderPictureEditor();editMessage('Saved all question changes. Ready to preview.');
+ }catch(e){editMessage((textSaved||picturesSaved?'Partially saved: '+(textSaved?'question, answers, notes and media saved. ':'')+picturesSaved+' picture adjustment(s) saved. Remaining changes are unsaved. ':'Not saved: ')+e.message);}
+ finally{questionControlsBusy(false);editorDirty=stagedPictures.size>0;editorButtons();void refreshEditorTest();}}
+
+function previewEditedQuestion(reveal){if(questionDirty||editorDirty){editMessage('Save question and picture changes first.');return;}stopEditMedia();++editorSequence;canvas.querySelectorAll('.pictureEditorOutline').forEach(n=>n.remove());lastSignature='';const q=manifest.slots[Number(editorSlot.value)];draw(getEditorView(q.slides.typed_submission?(reveal?'final_reveal':'final_submit'):(reveal?'reveal':'timer')));editMessage('Preview only — no scoring. Open the picture section and choose EDIT SELECTED PICTURE to resume dragging.');}
+// STEP56B: a practice preview never creates a multiplayer event.
+let editorTestBusy=false,editorTestEvent=null;
+async function refreshEditorTest(){
+ if(editorTestBusy)return;editorTestBusy=true;
+ try{const e=await sessionRequest('status');editorTestEvent=e?.draft_key===key?e:null;
+ $('endEditorTest').hidden=!editorTestEvent;
+ $('editorTestStatus').textContent=editorTestEvent?'A multiplayer test of this draft is active. End it here before saving.':e?'A different draft is being tested. You may edit this one.':'No multiplayer test of this draft is active.';
+ }catch(e){editorTestEvent=null;$('endEditorTest').hidden=true;$('editorTestStatus').textContent='Cannot check local test status: '+e.message;}finally{editorTestBusy=false;}
+}
+function initEditorTestControls(){
+ $('startEditorMultiplayer').onclick=()=>{if(questionDirty||editorDirty||editorSaving){editMessage('Save changes before starting a multiplayer test.');return;}stopEditMedia();window.open(base+'/preview?'+new URLSearchParams({key}),'_blank','noopener');};
+ $('endEditorTest').onclick=async()=>{if(editorTestBusy||editorSaving||!editorTestEvent)return;const e=editorTestEvent;if(!confirm('End the multiplayer test of this draft? Existing team access will be invalidated. Unsaved edits will remain in this editor.'))return;editorTestBusy=true;$('endEditorTest').disabled=true;try{await sessionRequest('end',{event_id:e.id});editMessage('Local multiplayer test ended. You can now save your changes.');}catch(err){editMessage('Could not end test: '+err.message);}finally{editorTestBusy=false;$('endEditorTest').disabled=false;await refreshEditorTest();}};
+ window.addEventListener('focus',refreshEditorTest);setInterval(refreshEditorTest,5000);void refreshEditorTest();
+}
+function initUnifiedEditor(){ $('saveQuestionEdit').onclick=saveQuestionEdit;$('previewQuestionEdit').onclick=()=>previewEditedQuestion(false);$('previewAnswerEdit').onclick=()=>previewEditedQuestion(true);$('resumePictureEdit').onclick=()=>{if(editorRole)renderPictureEditor()};$('previewWholeGame').onclick=()=>{if(questionDirty||editorDirty){editMessage('Save changes before starting the full preview.');return;}stopEditMedia();window.open(base+'/preview?'+new URLSearchParams({key,practice:'1'}),'_blank','noopener')};initEditorTestControls();window.addEventListener('beforeunload',e=>{if(questionDirty||questionSaving){e.preventDefault();e.returnValue=''}});}
+
+(async()=>{try{if(pictureEditing){document.body.classList.add('pictureEditing');$('pictureEditPanel').hidden=false;editorMessage('Loading private draft…');}const r=await fetch(base+'/detail?'+new URLSearchParams({key}),{cache:'no-store'});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Draft unavailable');manifest=j.draft.manifest;questionEdits=j.draft.question_edits||{};if(manifest.source_canvas.width!==1600||manifest.source_canvas.height!==900||manifest.slots.length!==24)throw Error('Unsupported preview layout');OPENING_SLIDES=resolveOpeningSlides(manifest);for(const [i,s] of manifest.slots.entries()){if(s.slot!==`R${Math.floor(i/6)+1}Q${i%6+1}`||!getSlide(s.slides.category))throw Error('Invalid slot '+s.slot);if(i===23){if(!s.accepted_answers?.length||!s.wager_choices?.length||!getSlide(s.slides.wager_question)||!getSlide(s.slides.typed_submission)||!getSlide(s.slides.reveal))throw Error('Invalid final wager');}else if(![2,4,6].includes(s.choices?.length)||!getSlide(s.slides.question)||duration(getSlide(s.slides.question))<=0)throw Error('Invalid question '+s.slot);if(s.slides.roulette_hint){const h=getSlide(s.slides.roulette_hint);if(!h?.question?.text||duration(h)<=0||wagerOptions(h).join(',')!=='0%,50%,100%')throw Error('Invalid Roulette '+s.slot)}if(s.slides.movie_instruction&&!videoItem(getSlide(s.slides.movie_instruction)))throw Error('Missing movie');} savedLayouts=await layoutRequest('layout_get');if(pictureEditing){$('notice').textContent='Picture layout editing only — no event, audio, scoring or player input.';startPictureEditor();return;} $('notice').textContent='Private preview: all 24 questions. Movie: NEXT starts the clip; NEXT after clip opens question. Pictures appear at timer start; effect uses gradual clarity. Final Wager: decision (180s from host instructions) then typed submission (60s), independent overrides. Local answer and wager collection active; scoring enabled (local test). End the test and start a new event to replay input windows. QR is local-only. Category waits for NEXT or Space; choices appear every 2 seconds. Host controls reveal and advances with NEXT; answers and timer audio stop at the deadline. Final standings stay on screen; NEXT cycles pages back to the winners. END LOCAL TEST ends the event. Full crash recovery is not implemented. Audio uses one display; click ENABLE AUDIO if blocked.';for(const [i,s] of manifest.slots.entries()){const opt=document.createElement('option');opt.value=String(i);opt.textContent=s.slot+' — '+s.category+(s.slides.roulette_hint?' (Roulette)':'');$('jumpSlot').append(opt)}$('jumpSlot').value='0';$('jumpSlot').disabled=$('jumpGo').disabled=false;if(practice){$('notice').textContent='PRACTICE MODE · No registration, scoring or multiplayer session. Jump to any question or restart. Saved edits appear when you reopen this preview.';document.querySelector('header strong').textContent='ELITE GAME BUILDER · PRACTICE PREVIEW';$('endLocal').hidden=true;$('openTv').disabled=false;welcome();startHostedPulse();return;}hostedEvent=await sessionRequest('attach',{key,expected_edit_revision:j.draft.edit_revision});$('hostConsoleLink').href=base+'/session/host';$('hostConsoleLink').hidden=false;$('localJoin').href=joinUrl();$('localJoin').hidden=false;$('endLocal').disabled=false;$('openTv').disabled=false;$('restart').disabled=true;welcome();startHostedPulse()}catch(e){$('notice').textContent='Preview unavailable: '+e.message;if(pictureEditing)editorMessage(e.message)}})();
+}
+</script></body></html>
+

@@ -29,8 +29,18 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def active_db_path() -> Path:
+    # Scoped only to authenticated remote authoring requests. Live runtime stays on DB_PATH.
+    try:
+        from .builder_scope import current
+    except ImportError:
+        return DB_PATH
+    private = current()
+    return private / 'authoring.sqlite3' if private is not None else DB_PATH
+
+
 def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(active_db_path())
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn

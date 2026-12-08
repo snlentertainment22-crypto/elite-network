@@ -416,46 +416,18 @@ def get_game_builder_payload(
                 "final_wager"
             ):
 
-                if len(
-                    item["wrong_answers"]
-                ) < 5:
+                required_wrong = 5 if int(item["round_number"]) == 4 else 3
+
+                if len(item["wrong_answers"]) < required_wrong:
 
                     warnings.append(
                         "NEEDS_DISTRACTORS"
                     )
 
-            if (
-                item["question_type"]
-                ==
-                "roulette"
-            ):
-
-                if not item[
-                    "roulette_hint"
-                ]:
-
-                    warnings.append(
-                        "NEEDS_ROULETTE_HINT"
-                    )
-
-                if not item[
-                    "roulette_suitable"
-                ]:
-
-                    warnings.append(
-                        "NOT_ROULETTE_READY"
-                    )
-
-                if item[
-                    "roulette_hint_status"
-                ] not in (
-                    "READY",
-                    "APPROVED",
-                ):
-
-                    warnings.append(
-                        "HINT_REVIEW"
-                    )
+            # Roulette hints are optional, but explicitly unsuitable
+            # Roulette questions still need to be flagged.
+            if item["question_type"] == "roulette" and not item["roulette_suitable"]:
+                warnings.append("NOT_ROULETTE_READY")
 
             if item[
                 "freshness_status"

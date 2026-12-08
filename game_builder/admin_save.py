@@ -209,6 +209,7 @@ def save_game_builder_question(
 
                 gq.question_snapshot_json,
                 gq.presentation_overrides_json,
+                g.status AS game_status,
 
                 q.category,
                 q.question,
@@ -238,6 +239,9 @@ def save_game_builder_question(
                 f"Could not find "
                 f"{game_key} / {slot_id}."
             )
+
+        if str(row["game_status"]).upper() == "PUBLISHED":
+            raise ValueError("Published games are locked; edits require a new draft game.")
 
         game_question_id = int(
             row["game_question_id"]

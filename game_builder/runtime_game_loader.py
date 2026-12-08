@@ -165,19 +165,12 @@ def resolve_scheduled_game_key(
         row = conn.execute(
             """
             SELECT
-                game_key,
-                status
+                game_key
             FROM games
             WHERE scheduled_for = ?
               AND game_type = ?
-            ORDER BY
-                CASE status
-                    WHEN 'PUBLISHED' THEN 0
-                    WHEN 'READY' THEN 1
-                    WHEN 'DRAFT' THEN 2
-                    ELSE 3
-                END,
-                id DESC
+              AND status = 'PUBLISHED'
+            ORDER BY id DESC
             LIMIT 1
             """,
             (
@@ -310,34 +303,22 @@ def load_runtime_game(
                 or "fastest"
             ).lower()
 
-            category = str(
-                snapshot.get(
-                    "category"
-                )
-                or
-                row["master_category"]
-                or
-                ""
-            ).strip()
+            # Game Builder saves content edits under snapshot.game_edit.
+            # Apply those edits at runtime; an explicit empty edit must NOT
+            # silently fall back to the old master answer/question.
+            game_edit = snapshot.get("game_edit")
+            if not isinstance(game_edit, dict):
+                game_edit = {}
 
-            question_text = str(
-                snapshot.get(
-                    "question"
-                )
-                or
-                row["master_question"]
-                or
-                ""
-            ).strip()
+            def effective(field, master_field):
+                if field in game_edit:
+                    return str(game_edit[field] or "").strip()
+                return str(snapshot.get(field) or row[master_field] or "").strip()
 
+            category = effective("category", "master_category")
+            question_text = effective("question", "master_question")
             correct_answer = _clean_answer(
-                snapshot.get(
-                    "correct_answer"
-                )
-                or
-                row[
-                    "master_correct_answer"
-                ]
+                effective("correct_answer", "master_correct_answer")
             )
 
             if not question_text:
@@ -504,11 +485,15 @@ def load_runtime_game(
                 4
             )
 
-            wrong_answers = _json_list(
-                row[
-                    "wrong_answers_json"
-                ]
-            )
+            if "wrong_answers" in game_edit:
+                wrong_answers = game_edit["wrong_answers"]
+                if not isinstance(wrong_answers, list):
+                    raise RuntimeError(
+                        f"{game_key} / {slot_id} "
+                        "has invalid game-specific wrong answers."
+                    )
+            else:
+                wrong_answers = _json_list(row["wrong_answers_json"])
 
             choices, correct_index = (
                 _build_choices(
@@ -556,21 +541,12 @@ def load_runtime_game(
                 "roulette"
             ):
 
-                hint = str(
-                    row["hint"]
-                    or
-                    row[
-                        "roulette_hint"
-                    ]
-                    or
-                    ""
-                ).strip()
-
-                if not hint:
-                    raise RuntimeError(
-                        f"{game_key} / {slot_id} "
-                        f"is Roulette but has no hint."
-                    )
+                # Empty Roulette hints are intentional in Elite Network:
+                # the TV shows MAKE YOUR WAGER NOW while phones accept wagers.
+                if "roulette_hint" in game_edit:
+                    hint = str(game_edit["roulette_hint"] or "").strip()
+                else:
+                    hint = str(row["hint"] or row["roulette_hint"] or "").strip()
 
                 runtime[
                     "hint"
