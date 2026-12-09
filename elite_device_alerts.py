@@ -110,7 +110,8 @@ class DeviceAlerts:
                         r['last_forwarded'] = None
                     r['check_id'] = check_id
                     self._save(asset, check_id=check_id,label=label,last_forwarded=r['last_forwarded'])
-                # Only fresh, not-yet-forwarded authenticated heartbeats arm/refresh a check.
+                # Only fresh, not-yet-forwarded authenticated connectivity (heartbeat
+                # or successful protected TV-state response) arms/refreshes a check.
                 seen = d['last_seen']
                 if seen is not None and 0 <= self.clock()-seen <= 45 and (
                     r['last_forwarded'] is None or seen > r['last_forwarded']):

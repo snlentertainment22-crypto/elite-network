@@ -5521,7 +5521,7 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
         qrcode.make(join_url).save(buffer, format="PNG")
         return self._send_bytes(buffer.getvalue(), "image/png")
 
-    def _elite_tv_access(self):
+    def _elite_tv_access(self, include_activity=False):
         # Permanent Elite Box authorization.
         # Future: validate event-scoped guest sessions separately.
         if DEVICE_REGISTRY is None:
@@ -5532,7 +5532,8 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
         if not 40 <= len(credential) <= 64:
             return None
 
-        device = DEVICE_REGISTRY.authenticate(credential)
+        device = (DEVICE_REGISTRY.authenticate(credential, include_activity=True)
+                  if include_activity else DEVICE_REGISTRY.authenticate(credential))
 
         if device is None:
             return None
@@ -6347,7 +6348,7 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
 
         if path in ("/api/state", "/api/tv/state"):
             if path == "/api/tv/state":
-                access = self._elite_tv_access()
+                access = self._elite_tv_access(include_activity=True)
 
                 if access is None:
                     return self._send_json(
@@ -6420,12 +6421,20 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                 if tv_join_qr is not None:
                     state["tv_join_qr"] = tv_join_qr
 
-            return self._send_json(
-                {
-                    "ok": True,
-                    "state": state,
-                }
-            )
+            # Record connectivity only after successfully serving TV state.
+            # Public player requests, QR images and media never count as activity.
+            self._send_json({"ok": True, "state": state})
+            if path == "/api/tv/state":
+                seen = access["device"].get("last_tv_state")
+                now = time.time()
+                if seen is None or not 0 <= now - seen < 15:
+                    try:
+                        DEVICE_REGISTRY.note_tv_state(self._elite_device_credential())
+                    except Exception:
+                        # The response is already sent; keep playback independent
+                        # of monitoring writes. Never log credentials or request data.
+                        print("Elite device monitor: TV activity update failed", flush=True)
+            return
         # ====================================================
         # MINI-GAMES - SKEE-BALL SHELL
         # ====================================================

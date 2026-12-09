@@ -30,6 +30,13 @@ class EliteDeviceRegistry:
             """)
 
             db.execute("BEGIN IMMEDIATE")
+            columns = {r["name"] for r in db.execute("PRAGMA table_info(devices)")}
+            if "last_heartbeat" not in columns:
+                db.execute("ALTER TABLE devices ADD COLUMN last_heartbeat REAL")
+                # Before Step 57A, last_seen was updated only by heartbeats.
+                db.execute("UPDATE devices SET last_heartbeat=last_seen")
+            if "last_tv_state" not in columns:
+                db.execute("ALTER TABLE devices ADD COLUMN last_tv_state REAL")
             db.execute("""CREATE TABLE IF NOT EXISTS venues (
                 venue_id TEXT PRIMARY KEY, name_key TEXT NOT NULL UNIQUE,
                 venue_name TEXT NOT NULL, created_at REAL NOT NULL
@@ -224,7 +231,7 @@ class EliteDeviceRegistry:
             pending = db.execute("SELECT credential_hash FROM pending_activations WHERE code=? AND expires_at>?", (code, time.time())).fetchone()
             if not pending:
                 raise ValueError("Invalid or expired activation code")
-            result = db.execute("UPDATE devices SET credential_hash=?, authorized=1, last_seen=NULL WHERE asset_id=? AND authorized=0", (pending["credential_hash"], asset_id))
+            result = db.execute("UPDATE devices SET credential_hash=?, authorized=1, last_seen=NULL, last_heartbeat=NULL, last_tv_state=NULL WHERE asset_id=? AND authorized=0", (pending["credential_hash"], asset_id))
             if result.rowcount != 1:
                 raise ValueError("Device must exist and be revoked")
             db.execute("DELETE FROM pending_activations WHERE code=?", (code,))
@@ -262,17 +269,18 @@ class EliteDeviceRegistry:
 
         return credential
 
-    def authenticate(self, credential):
+    def authenticate(self, credential, include_activity=False):
         if not isinstance(credential, str) or not credential:
             return None
 
         with closing(self._connect()) as db:
-            row = db.execute("""
-                SELECT asset_id, venue_id, venue_name, location, timezone
-                FROM devices
-                WHERE credential_hash = ?
-                AND authorized = 1
-            """, (self._hash(credential),)).fetchone()
+            fields = "asset_id, venue_id, venue_name, location, timezone"
+            if include_activity:
+                fields += ", last_tv_state"
+            row = db.execute(
+                "SELECT " + fields + " FROM devices WHERE credential_hash=? AND authorized=1",
+                (self._hash(credential),)
+            ).fetchone()
 
             return dict(row) if row else None
 
@@ -281,13 +289,31 @@ class EliteDeviceRegistry:
             return False
 
         with closing(self._connect()) as db, db:
+            now = time.time()
             result = db.execute("""
                 UPDATE devices
-                SET last_seen = ?
+                SET last_seen = ?, last_heartbeat = ?
                 WHERE credential_hash = ?
                 AND authorized = 1
-            """, (time.time(), self._hash(credential)))
+            """, (now, now, self._hash(credential)))
 
+            return result.rowcount == 1
+
+    def note_tv_state(self, credential):
+        """Record a successfully served authenticated TV snapshot, at most every 15s.
+
+        Recheck the credential and authorization in the UPDATE so a revoked or
+        replaced credential cannot update another device's connectivity.
+        """
+        if not isinstance(credential, str) or not credential:
+            return False
+        with closing(self._connect()) as db, db:
+            now = time.time()
+            result = db.execute("""
+                UPDATE devices SET last_tv_state=?, last_seen=?
+                WHERE credential_hash=? AND authorized=1
+                AND (last_tv_state IS NULL OR last_tv_state<=? OR last_tv_state>?)
+            """, (now, now, self._hash(credential), now-15, now))
             return result.rowcount == 1
 
     def assign(self, asset_id, venue_name, location=""):
@@ -319,7 +345,7 @@ class EliteDeviceRegistry:
             rows = db.execute("""
                 SELECT asset_id, model, serial_number,
                        venue_id, venue_name, location, timezone,
-                       authorized, created_at, last_seen
+                       authorized, created_at, last_seen, last_heartbeat, last_tv_state
                 FROM devices
                 ORDER BY asset_id
             """).fetchall()

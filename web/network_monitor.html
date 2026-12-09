@@ -290,13 +290,21 @@ function renderRegisteredDevices(devices){
     timeZone:'America/Chicago'
    })+' CT':'Not connected yet';
 
+  const activity=document.createElement('div');
+  activity.className='detail';
+  const activityTime=t=>t?new Date(t*1000).toLocaleString('en-US',{timeZone:'America/Chicago'})+' CT':'None recorded';
+  activity.textContent='TV state: '+activityTime(d.last_tv_state)+' | Heartbeat: '+activityTime(d.last_heartbeat);
+  if(d.online && d.last_tv_state && (!d.last_heartbeat || d.last_tv_state-d.last_heartbeat>45)){
+   activity.textContent+=' — TV online; heartbeat delayed';
+  }
+
   const alerts=document.createElement('div');
   alerts.className='detail';
-  const alertLabels={disabled:'Alerts disabled',pending:'Alert setup pending',waiting:'Alerts ready - awaiting first heartbeat',monitoring:'Email monitoring configured',paused:'Alerts paused',error:'Alert setup or delivery failed - retrying'};
+  const alertLabels={disabled:'Alerts disabled',pending:'Alert setup pending',waiting:'Alerts ready - awaiting first device activity',monitoring:'Email monitoring configured',paused:'Alerts paused',error:'Alert setup or delivery failed - retrying'};
   alerts.textContent=alertLabels[d.alert_state]||'Alert status unavailable';
   if(d.alert_error)alerts.textContent+=': '+d.alert_error;
   if(d.alert_state==='error')alerts.classList.add('bad');
-  card.append(name,status,venue,location,seen,alerts);
+  card.append(name,status,venue,location,seen,activity,alerts);
   if(secureMonitor && d.authorized){
    const actions=document.createElement('div');
    actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px';
