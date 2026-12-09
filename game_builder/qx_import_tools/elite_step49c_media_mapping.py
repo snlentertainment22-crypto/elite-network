@@ -1,7 +1,7 @@
 """Step 49C: read-only private media and presentation manifest for Elite QX.
 Requires Step 49A and 49B scripts beside this file. No publishing or runtime changes.
 """
-import argparse, collections, hashlib, json, re
+import argparse, collections, hashlib, json, re, math
 from pathlib import Path
 from datetime import datetime
 import elite_step49a_qx_readonly_extract as a49
@@ -41,7 +41,7 @@ def run(qx,engine_path,out):
         return {'stream':n,'file':assets[n]['file'],'proxy_id':ids[0],'shared_id':ids[1]}
     def geom(o):return {k:o.get('SlideItem+m_'+k) for k in ('left','top','width','height')}
     def properties(o,skip=()):
-        return {k:clean(x) for k,x in o.items() if k not in skip and k not in ('_id','_class','SlideItem+m_slide') and 'proxy' not in k.lower() and k not in ('_image','_tempDirFile')}
+        return {k:(None if k=='_measuredLoudness' and isinstance(p.resolve(x),float) and math.isnan(p.resolve(x)) else clean(x)) for k,x in o.items() if k not in skip and k not in ('_id','_class','SlideItem+m_slide') and 'proxy' not in k.lower() and k not in ('_image','_tempDirFile')}
     types={'IQLib.QuestionText','IQLib.Answer','IQLib.Picture','IQLib.Shape','IQLib.TextShape','IQLib.SoundItem','IQLib.VideoItem'}
     col=val(root,'m_slides'); slides=[p.resolve(x) for x in val(col,'_items')[:col['_size']]]
     rolemap={i:(slot['slot'],role) for slot in review['slots'] for role,i in slot['slides'].items()}

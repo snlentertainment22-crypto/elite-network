@@ -135,7 +135,13 @@ def extract(qx,engine):
   roles=['category','wager_question','typed_submission','reveal'] if slot=='R4Q6' else ['category','roulette_hint','question'] if slot in ('R1Q6','R2Q6','R3Q6') else ['category','movie_instruction','question'] if slot=='R3Q2' else ['category','question']
   rolemap=dict(zip(roles,slides)); lines=slides[0]['question']['text'].splitlines(); row={'slot':slot,'category':lines[1],'category_text':slides[0]['question']['text'],'slides':{k:v['slide'] for k,v in rolemap.items()}}
   if slot=='R4Q6':
-   sub=rolemap['typed_submission']; raw=sub['stored_key']; require(isinstance(raw,str) and raw.strip() and not re.fullmatch('[A-G]',raw),'Missing typed answer')
+   sub=rolemap['typed_submission']; raw=sub['stored_key']
+   if raw=='A' and sub['question']['text'].strip().startswith('Host is now entering answers'):
+    notes=re.findall(r'(?im)^ANSWER:[ \t]*(.+?)[ \t]*\r?$',sub['host_notes'] or '')
+    reveal=re.findall(r'(?im)^Answer:[ \t]*(.+?)[ \t]*\r?$',rolemap['reveal']['question']['text'])
+    require(len(notes)==len(reveal)==1 and notes[0].strip().casefold()==reveal[0].strip().casefold(),'Conflicting legacy final answer')
+    raw=notes[0].strip()
+   require(isinstance(raw,str) and raw.strip() and not re.fullmatch('[A-G]',raw),'Missing typed answer')
    row.update(question=rolemap['wager_question']['question']['text'],accepted_answers=[v.strip() for v in raw.split(';') if v.strip()],reveal=rolemap['reveal']['question']['text'],wager_choices=[a['text'] for a in rolemap['wager_question']['answers'] if a['active_geometry']],host_notes=sub['host_notes'])
   else:
    q=rolemap['question']; active=[a for a in q['answers'] if a['active_geometry']];key=q['stored_key'];require(isinstance(key,str) and re.fullmatch('[A-G]',key),f'Unexpected correct answer key at {slot}')
