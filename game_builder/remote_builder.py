@@ -141,6 +141,40 @@ def run_worker(mode,source,output,settings='',font=''):
         print('Builder QX worker failed:',result.returncode,result.stderr[-800:]);raise ValueError('QX processing stopped. Verify the approved master and server capacity.')
     return result.stdout
 
+def storage_status(h,root):
+    # Authenticated read-only snapshot. Never remove files or modify import limits.
+    def disk(path):
+        d=shutil.disk_usage(path)
+        return {'total':d.total,'used':d.used,'free':d.free}
+    def directory_bytes(path):
+        if path.is_symlink() or not path.is_dir():return None
+        total=0
+        try:
+            for folder,dirs,files in os.walk(path,followlinks=False,onerror=lambda e: (_ for _ in ()).throw(e)):
+                dirs[:]=[d for d in dirs if not (Path(folder)/d).is_symlink()]
+                for name in files:
+                    p=Path(folder)/name
+                    if not p.is_symlink() and p.is_file():total+=p.stat().st_size
+            return total
+        except OSError:return None
+    private=disk(root);temporary=disk(tempfile.gettempdir())
+    p=master_path(root);master=p.stat().st_size if p.is_file() and not p.is_symlink() else None
+    db=root/'authoring.sqlite3';db_size=db.stat().st_size
+    drafts=[]
+    with closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True,timeout=2)) as conn:
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_game_drafts'").fetchone():
+            for draft_key,title in conn.execute('SELECT draft_key,title FROM hosted_game_drafts ORDER BY created_at DESC'):
+                if not re.fullmatch(r'hosted-[0-9a-f]{64}',draft_key):continue
+                media_root=root/'hosted-media'
+                size=None if media_root.is_symlink() else directory_bytes(media_root/draft_key)
+                drafts.append({'title':title,'bytes':size})
+    # Estimate only: the importer also checks actual extracted media and memory.
+    import_limit=max(0,min(MAX_QX,private['free']-RESERVE-db_size,(temporary['free']-RESERVE)//4))
+    export_required=master*5+RESERVE if master is not None else None
+    return h._send_json({'ok':True,'private':private,'temporary':temporary,'master_bytes':master,
+                         'drafts':drafts,'reserve_bytes':RESERVE,'import_limit_bytes':import_limit,
+                         'export_required_bytes':export_required})
+
 def setup_status(h,root):
     from . import sheet_qx_font as f
     p=master_path(root)
@@ -212,6 +246,7 @@ def dispatch(h,path,query):
                     return h._send_bytes(html.encode(),'text/html; charset=utf-8')
                 if path==BASE+'/resources':return setup_page(h)
                 if path==BASE+'/resources/status':return setup_status(h,root)
+                if path==BASE+'/storage':return storage_status(h,root)
                 if path==BASE+'/games':
                     from .admin_game_list import get_review_games
                     return h._send_json({'ok':True,'games':get_review_games()})
