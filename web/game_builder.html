@@ -6953,6 +6953,14 @@ window.addEventListener(
 <div id="eliteHostedContent" hidden>
 <button type="button" id="eliteHostedPictureEdit">EDIT GAME / QUESTIONS</button> <button type="button" id="eliteHostedPreview">PRACTICE PREVIEW</button> <button type="button" id="eliteHostedMultiplayer">START MULTIPLAYER TEST</button>
 <p>Practice previews and editing do not start a multiplayer session. Start a multiplayer test only when testing player registration and scoring. No publication.</p>
+<section id="eliteLivePublish" hidden style="margin:12px 0;padding:12px;border:1px solid #617b9c;border-radius:8px">
+<strong>LIVE SELF-HOST</strong><p>Save all edits in the editor, then reopen this draft. Publish a verified, immutable version; it does not change Elite Network programming.</p>
+<button id="eliteLiveUpload" type="button">PUBLISH TO SELF-HOST</button>
+<label>Event length <select id="eliteLiveHours"><option value="4">4 hours</option><option value="8">8 hours</option><option value="12" selected>12 hours</option><option value="24">24 hours</option></select></label>
+<button id="eliteLiveStart" type="button" disabled>CREATE LIVE EVENT</button>
+<button id="eliteLiveStatus" type="button">CHECK ACTIVE EVENT</button><button id="eliteLiveEnd" type="button" disabled>END ACTIVE EVENT</button>
+<p id="eliteLiveMessage" role="status" style="white-space:pre-wrap"></p><div id="eliteLiveLinks"></div>
+</section>
 <label for="eliteHostedSlot">Question position</label> <select id="eliteHostedSlot"></select>
 <div id="eliteHostedQuestion"></div>
 <label for="eliteHostedSlide">Original slide (all slides available)</label> <select id="eliteHostedSlide"></select>
@@ -6965,6 +6973,19 @@ window.addEventListener(
 const $=id=>document.getElementById(id), base='/api/admin/game-builder/hosted-drafts';
 const dialog=$('eliteHostedDialog'), games=$('eliteHostedGame'), slots=$('eliteHostedSlot'), slides=$('eliteHostedSlide'), status=$('eliteHostedStatus'), content=$('eliteHostedContent');
 let draft=null, seq=0;
+let liveKey='',liveActive=null,liveBusy=false;
+$('eliteLivePublish').hidden=!window.ELITE_ONLINE_BUILDER;
+const liveMessage=$('eliteLiveMessage'),liveLinks=$('eliteLiveLinks');
+function liveButtons(){for(const id of ['eliteLiveUpload','eliteLiveStart','eliteLiveStatus','eliteLiveEnd'])$(id).disabled=liveBusy||(id==='eliteLiveUpload'&&!draft)||(id==='eliteLiveStart'&&(!liveKey||!!liveActive))||(id==='eliteLiveEnd'&&!liveActive);games.disabled=liveBusy;}
+async function liveRequest(action,p={}){const r=await fetch('/api/admin/game-builder/hosted-publish',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...p})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Self-Host operation failed');return j;}
+function clearLive(){liveKey='';liveActive=null;liveLinks.replaceChildren();liveMessage.textContent='';liveButtons();}
+async function liveWork(fn){if(liveBusy)return;liveBusy=true;liveButtons();try{await fn()}catch(e){liveMessage.textContent=e.message+' — check active event status before retrying.'}finally{liveBusy=false;liveButtons();}}
+function showLiveStatus(a){liveActive=a;liveMessage.textContent=a?'A live event exists until '+new Date(a.expires*1000).toLocaleString()+'. End it only after the game is finished.':'No active live event.';}
+$('eliteLiveUpload').onclick=()=>liveWork(async()=>{if(!draft)return;if(!confirm('Publish the currently saved version of '+draft.title+'? Unsaved editor changes are not included.'))return;liveKey='';liveLinks.replaceChildren();liveMessage.textContent='Verifying and transferring game and media. Keep this page open.';const j=await liveRequest('publish',{key:draft.draft_key,expected_edit_revision:draft.edit_revision});liveKey=j.game_key;const status=await liveRequest('status');showLiveStatus(status.active);liveMessage.textContent='Published and verified. '+liveMessage.textContent;});
+$('eliteLiveStatus').onclick=()=>liveWork(async()=>{showLiveStatus((await liveRequest('status')).active);});
+$('eliteLiveStart').onclick=()=>liveWork(async()=>{if(!liveKey||!confirm('Create a live event for the published game?'))return;liveLinks.replaceChildren();const j=await liveRequest('start',{game_key:liveKey,hours:Number($('eliteLiveHours').value)});liveActive={id:j.event_id,game:j.game_key};liveMessage.textContent='Live event ready. Keep the host and TV credentials private; copy them now. They will not be displayed again after leaving this page.';for(const [label,code,url] of [['Host controller',j.codes.host,'https://host.elitetrivia.net/controller#key='+encodeURIComponent(j.codes.host_link)],['TV display',j.codes.tv,'https://host.elitetrivia.net/tv'],['Player registration',j.codes.player,'https://host.elitetrivia.net/play?code='+encodeURIComponent(j.codes.player)]]){const line=document.createElement('p'),a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';line.append(a,document.createTextNode(' — code: '+code));liveLinks.append(line);}});
+$('eliteLiveEnd').onclick=()=>liveWork(async()=>{if(!liveActive||!confirm('END the current live event? This revokes all player, host and TV access. Do not do this during a game.'))return;await liveRequest('end',{event_id:liveActive.id});liveLinks.replaceChildren();showLiveStatus(null);});
+
 function el(tag,text,parent){const n=document.createElement(tag);n.textContent=text;if(parent)parent.append(n);return n;}
 function option(select,value,label){const n=el('option',label,select);n.value=value;}
 async function get(url){const r=await fetch(url,{cache:'no-store',credentials:'same-origin'});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Review unavailable');return j;}
@@ -6987,7 +7008,7 @@ function renderSlot(){const out=$('eliteHostedQuestion');out.replaceChildren();i
  if(s.accepted_answers?.length)el('p','Accepted typed answers: '+s.accepted_answers.join(' / '),out);if(s.wager_choices?.length)el('p','Wager choices: '+s.wager_choices.join(' / '),out);
  if(s.host_notes){const d=el('details','',out);el('summary','Private host notes',d);el('pre',s.host_notes,d);}
  const target=s.slides.question||s.slides.typed_submission||Object.values(s.slides)[0];slides.value=String(target);renderSlide();}
-async function loadDraft(){const my=++seq;draft=null;content.hidden=true;clearMedia();if(!games.value)return;status.textContent='Loading private draft…';try{const j=await get(base+'/detail?'+new URLSearchParams({key:games.value}));if(my!==seq)return;draft=j.draft;const m=draft.manifest;status.textContent=`${draft.title} • ${m.slides.length} slides • ${m.slots.length} questions • ${Object.keys(m.assets).length} media assets • PRIVATE DRAFT`;slots.replaceChildren();slides.replaceChildren();for(const s of m.slots)option(slots,s.slot,`${s.slot} — ${s.category}`);for(const s of m.slides)option(slides,s.slide,`${s.slide} — ${s.slot||''} ${s.role}`);content.hidden=false;renderSlot();}catch(e){if(my===seq)status.textContent=e.message;}}
+async function loadDraft(){const my=++seq;draft=null;clearLive();content.hidden=true;clearMedia();if(!games.value)return;status.textContent='Loading private draft…';try{const j=await get(base+'/detail?'+new URLSearchParams({key:games.value}));if(my!==seq)return;draft=j.draft;const m=draft.manifest;status.textContent=`${draft.title} • ${m.slides.length} slides • ${m.slots.length} questions • ${Object.keys(m.assets).length} media assets • PRIVATE DRAFT`;slots.replaceChildren();slides.replaceChildren();for(const s of m.slots)option(slots,s.slot,`${s.slot} — ${s.category}`);for(const s of m.slides)option(slides,s.slide,`${s.slide} — ${s.slot||''} ${s.role}`);content.hidden=false;renderSlot();liveButtons();}catch(e){if(my===seq)status.textContent=e.message;}}
 $('eliteHostedOpen').addEventListener('click',async()=>{dialog.showModal();content.hidden=true;games.replaceChildren();status.textContent='Loading saved hosted drafts…';try{const j=await get(base);for(const d of j.drafts)option(games,d.draft_key,d.title);if(j.drafts.length)await loadDraft();else status.textContent='No private hosted drafts found.';}catch(e){status.textContent=e.message;}});
 const qxFile=$('eliteHostedQxFile'), qxButton=$('eliteHostedImport'), qxStatus=$('eliteHostedImportStatus'), qxProgress=$('eliteHostedImportProgress');
 qxButton.addEventListener('click',()=>{qxFile.value='';qxFile.click();});
@@ -7008,7 +7029,7 @@ qxFile.addEventListener('change',async()=>{
 $('eliteHostedPreview').addEventListener('click',()=>{if(draft)window.open(base+'/preview?'+new URLSearchParams({key:draft.draft_key,practice:'1'}),'_blank','noopener');});
 $('eliteHostedMultiplayer').addEventListener('click',()=>{if(draft)window.open(base+'/preview?'+new URLSearchParams({key:draft.draft_key}),'_blank','noopener');});
 $('eliteHostedPictureEdit').addEventListener('click',()=>{if(draft)window.open(base+'/preview?'+new URLSearchParams({key:draft.draft_key,edit:'1',slot:String(Math.max(0,draft.manifest.slots.findIndex(s=>s.slot===slots.value)))}),'_blank','noopener');});
-$('eliteHostedClose').addEventListener('click',()=>{if(!qxButton.disabled)dialog.close();});dialog.addEventListener('cancel',e=>{if(qxButton.disabled)e.preventDefault();});dialog.addEventListener('close',()=>{seq++;clearMedia();draft=null;});games.addEventListener('change',loadDraft);slots.addEventListener('change',renderSlot);slides.addEventListener('change',renderSlide);
+$('eliteHostedClose').addEventListener('click',()=>{if(!qxButton.disabled&&!liveBusy)dialog.close();});dialog.addEventListener('cancel',e=>{if(qxButton.disabled||liveBusy)e.preventDefault();});dialog.addEventListener('close',()=>{seq++;clearMedia();draft=null;clearLive();});games.addEventListener('change',loadDraft);slots.addEventListener('change',renderSlot);slides.addEventListener('change',renderSlide);
 })();
 </script>
 

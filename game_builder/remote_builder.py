@@ -7,7 +7,7 @@ from contextlib import closing
 from http import HTTPStatus as S
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import parse_qs, quote
-from . import builder_scope as scope, question_bank as bank
+from . import builder_scope as scope, question_bank as bank, staff_accounts
 
 BASE='/api/admin/game-builder'
 PAGES=('/game-builder','/admin/game-builder')
@@ -39,9 +39,17 @@ def authenticated(h):
     with AUTH_LOCK:
         v=SESSIONS.get(sid)
         if not v:return False
-        if v[0]<time.monotonic() or not secrets.compare_digest(v[1],digest(key())):
+        if v[0]<time.monotonic() or not valid_identity(v):
             SESSIONS.pop(sid,None);return False
         return True
+
+def valid_identity(v):
+    try:
+        accounts=staff_accounts.load()
+        if len(v)==2:return accounts is None and secrets.compare_digest(v[1],digest(key()))
+        record=(accounts or {}).get(v[2])
+        return bool(record and secrets.compare_digest(v[1],staff_accounts.revision(record)))
+    except (ValueError, OSError, KeyError, TypeError):return False
 
 def fail(h,message,status=S.FORBIDDEN):
     h.close_connection=True
@@ -71,18 +79,29 @@ def login(h):
         ATTEMPTS[:]=[t for t in ATTEMPTS if now-t<60]
         if len(ATTEMPTS)>=15:return fail(h,'Too many attempts; retry in a minute',S.TOO_MANY_REQUESTS)
         ATTEMPTS.append(now)
-    p=json_body(h,2048);v=p.get('key')
-    if not isinstance(v,str) or not secrets.compare_digest(v.encode(),key().encode()):return fail(h,'Invalid Builder access key')
+    p=json_body(h,2048);accounts=staff_accounts.load()
+    if accounts is None:
+        v=p.get('key')
+        if not isinstance(v,str) or not secrets.compare_digest(v.encode(),key().encode()):return fail(h,'Invalid Builder credentials')
+        identity=(digest(key()),)
+    else:
+        name=p.get('username');password=p.get('password')
+        if not staff_accounts.verify(accounts,name,password):return fail(h,'Invalid Builder credentials')
+        identity=(staff_accounts.revision(accounts[name]),name)
     token=secrets.token_urlsafe(32)
     with AUTH_LOCK:
         for sid in list(SESSIONS):
             if SESSIONS[sid][0]<now:SESSIONS.pop(sid,None)
         SESSIONS.pop(session_id(h),None)
         if len(SESSIONS)>=32:SESSIONS.pop(min(SESSIONS,key=lambda x:SESSIONS[x][0]))
-        SESSIONS[digest(token)]=(now+28800,digest(key()))
+        SESSIONS[digest(token)]=(now+28800,*identity)
     return cookie(h,token,28800)
 
 LOGIN=b'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elite Game Builder</title><style>body{font:18px system-ui;background:#101927;color:#fff;max-width:460px;margin:12vh auto;padding:24px}input,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;margin:12px 0}button{cursor:pointer}p{line-height:1.5}</style></head><body><h1>Elite Game Builder</h1><p>Private staff access.</p><form id="login"><label>Builder access key<input type="password" id="key" required autocomplete="current-password"></label><button>Sign in</button></form><p id="message" role="status"></p><script>document.getElementById('login').onsubmit=async e=>{e.preventDefault();const k=document.getElementById('key'),m=document.getElementById('message');try{const r=await fetch('/api/admin/game-builder/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k.value})});k.value='';const j=await r.json();if(!r.ok)throw Error(j.error||'Login failed');location.replace('/game-builder')}catch(e){m.textContent=e.message}}</script></body></html>'''
+
+STAFF_LOGIN=LOGIN.replace(b'<form id="login">',b'<form id="login" method="post" action="/api/admin/game-builder/login">').replace(b'<label>Builder access key<input type="password" id="key" required autocomplete="current-password"></label>',b'<label>Username<input id="username" name="username" required autocomplete="username" autocapitalize="none"></label><label>Password<input type="password" id="key" name="password" required autocomplete="current-password"></label>').replace(b'JSON.stringify({key:k.value})',b'JSON.stringify({username:document.getElementById("username").value.trim().toLowerCase(),password:k.value})')
+
+def login_page():return LOGIN if staff_accounts.load() is None else STAFF_LOGIN
 
 def workspace():
     raw=Path(os.environ['ELITE_BUILDER_PRIVATE_ROOT'])
@@ -180,7 +199,7 @@ def dispatch(h,path,query):
         if h.command=='POST':h.connection.settimeout(60)
         if h.command=='POST' and path==BASE+'/login':return login(h)
         if not authenticated(h):
-            if h.command=='GET' and path in PAGES:return h._send_bytes(LOGIN,'text/html; charset=utf-8')
+            if h.command=='GET' and path in PAGES:return h._send_bytes(login_page(),'text/html; charset=utf-8')
             return fail(h,'Sign into the private Game Builder first',S.UNAUTHORIZED)
         if h.command=='POST' and path==BASE+'/logout':
             with AUTH_LOCK:SESSIONS.pop(session_id(h),None)
@@ -205,6 +224,12 @@ def dispatch(h,path,query):
                 return fail(h,'Unknown Builder route',S.NOT_FOUND)
             if h.command!='POST':return fail(h,'Unsupported request',S.METHOD_NOT_ALLOWED)
             if path in (BASE+'/resources/master',BASE+'/resources/font'):return install_resource(h,root,path.rsplit('/',1)[1])
+            if path==BASE+'/hosted-publish':
+                from . import hosted_publish
+                p=json_body(h,4096)
+                if not HEAVY.acquire(False):return fail(h,'Another Builder operation is running',S.CONFLICT)
+                try:return h._send_json(hosted_publish.perform(p))
+                finally:HEAVY.release()
             if path==BASE+'/hosted-drafts/session/sheet-export':return export(h,root)
             if path==BASE+'/hosted-drafts/session/import-qx':
                 if not HEAVY.acquire(False):return fail(h,'Another QX operation is running',S.CONFLICT)
