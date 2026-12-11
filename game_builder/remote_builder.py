@@ -131,7 +131,33 @@ def memory_guard():
         try:
             lim=int(Path(maximum).read_text());used=int(Path(current).read_text())
         except (OSError,ValueError):continue
-        if lim-used<1280*1024**2:raise ValueError('Live server has insufficient memory headroom for this conversion. Try during standby.')
+        reclaimable = 0
+        if maximum == '/sys/fs/cgroup/memory.max':
+            try:
+                stats = dict(
+                    (key, int(value))
+                    for key, value in (
+                        line.split()
+                        for line in Path(
+                            '/sys/fs/cgroup/memory.stat'
+                        ).read_text().splitlines()
+                    )
+                )
+                values = [
+                    stats['inactive_file'],
+                    stats['file'],
+                    stats['file_dirty'],
+                    stats['file_writeback']
+                ]
+                if min(values) >= 0:
+                    reclaimable = max(
+                        0,
+                        min(values[0], values[1], used)
+                        - values[2] - values[3]
+                    )
+            except (OSError, ValueError, KeyError):
+                pass
+        if lim-used+reclaimable<1280*1024**2:raise ValueError('Live server has insufficient memory headroom for this conversion. Try during standby.')
         break
 
 def run_worker(mode,source,output,settings='',font=''):
