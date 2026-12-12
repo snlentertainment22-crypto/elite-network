@@ -124,11 +124,19 @@ def apply(path,rows,font_path,categories_only=False):
             warnings.append(f'{slot} {role}: unsupported/shared font; unchanged');continue
         w=o['SlideItem+m_width'];h=o['SlideItem+m_height'];indent=max(0,o.get('TextItem+m_indent',0),o.get('_labelsize',0) if role.startswith('answer') else 0)
         if role=='category':
-            result=fit(text,(w-indent)*.94,h*.94,font_path,70,scale=1.15,category=True)
+            # Keep special layouts at their existing calibration. Standard
+            # categories can use the less conservative 70pt fit estimate.
+            special_category = slot in ('R3Q2','R3Q4','R4Q2','R4Q5','R4Q6')
+            special_category = special_category or 'fastest answer' in text.casefold()
+            result=fit(text,(w-indent)*.94,h*.94,font_path,70,scale=1.15 if special_category else 1.25,category=True)
         elif role=='question' and slot!='R4Q6':
             # December 14 calibration: median manual increase 20.8%;
             # use 15% and a 62pt ceiling to leave a margin for remaining large text.
             result=fit(text,(w-indent)*.91,h*.88,font_path,62,scale=1.15)
+        elif role.startswith('answer'):
+            # Same calibration already used for standard question text.
+            # Keep the ceiling, existing margins and orphan-line handling.
+            result=fit(text,(w-indent)*.91,h*.88,font_path,70,scale=1.15)
         else:
             result=fit(text,(w-indent)*.91,h*.88,font_path,70)
         if result is None:

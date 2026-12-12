@@ -291,6 +291,13 @@ def dispatch(h,path,query):
                 if not HEAVY.acquire(False):return fail(h,'Another Builder operation is running',S.CONFLICT)
                 try:return h._send_json(hosted_publish.perform(p))
                 finally:HEAVY.release()
+            if path==BASE+'/hosted-drafts/session/sheet-host-notes':
+                from . import sheet_host_notes as notes
+                try:
+                    result=notes.research(json_body(h,24*1024))
+                except notes.ResearchUnavailable as exc:
+                    return fail(h,str(exc),S.SERVICE_UNAVAILABLE)
+                return h._send_json({'ok':True,**result})
             if path==BASE+'/hosted-drafts/session/sheet-export':return export(h,root)
             if path==BASE+'/hosted-drafts/session/import-qx':
                 if not HEAVY.acquire(False):return fail(h,'Another QX operation is running',S.CONFLICT)
