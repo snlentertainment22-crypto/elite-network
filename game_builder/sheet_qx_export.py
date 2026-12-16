@@ -99,6 +99,9 @@ def respond(h,action):
                 path=folder/'game.xlsx'
                 with path.open('wb') as f:read_exact(h,length,f)
                 rows,fmt=read_sheet(path)
+                if review.current() is not None:
+                    from .weekly_randomize import shuffle_rows
+                    rows=shuffle_rows(rows)
                 return h._send_json({'ok':True,'rows':rows,'format':fmt,'font_available':typography.find_font() is not None})
             size=int(h.headers.get('X-Elite-Row-Bytes','0'))
             if not 0<size<=MAX_JSON or not 0<length-size<=MAX_QX:raise ValueError('Invalid reviewed sheet or template size.')

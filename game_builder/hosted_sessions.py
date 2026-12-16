@@ -294,6 +294,7 @@ def host(action,p):
         if len(draft['manifest']['slots'])!=24: raise Rejected('A complete 24-question draft is required.')
     with db() as c:
         event=active(c)
+        if action in ('start','attach'):review.records(key)  # re-check after acquiring event transaction
         if action in ('edit_save','edit_upload'):
             return question_edit(event,action,p)
         if action in ('start','attach') and 'expected_edit_revision' in p and p['expected_edit_revision']!=review.edit_revision(review.read_edits(review.records(key))):

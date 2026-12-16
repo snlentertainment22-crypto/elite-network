@@ -331,7 +331,8 @@ def export(h,root):
     if p.is_symlink() or not p.is_file():return fail(h,'Install the shared master in Builder resources first',S.CONFLICT)
     if not HEAVY.acquire(False):return fail(h,'Another QX operation is running',S.CONFLICT)
     try:
-        data=json.loads(e.read_exact(h,meta).decode('utf-8'));rows=e.clean_rows(data['rows']);font=f.find_font() if data.get('autofit') is True else None
+        from .weekly_randomize import shuffle_rows
+        data=json.loads(e.read_exact(h,meta).decode('utf-8'));rows=shuffle_rows(e.clean_rows(data['rows']));font=f.find_font() if data.get('autofit') is True else None
         if data.get('autofit') is True and not font:raise ValueError('Exact Days One font not installed')
         if shutil.disk_usage(tempfile.gettempdir()).free<p.stat().st_size*5+RESERVE:raise ValueError('Insufficient temporary storage')
         with tempfile.TemporaryDirectory(prefix='elite-online-qx-') as d:
@@ -393,6 +394,9 @@ def dispatch(h,path,query):
             return cookie(h,'',0)
         root=workspace()
         with scope.use(root):
+            if path.startswith(BASE+'/weekly-drafts/'):
+                from . import weekly_drafts
+                return weekly_drafts.respond(h,root,path.rsplit('/',1)[1],query)
             if h.command=='GET':
                 if path in PAGES:
                     html=(PROJECT/'web/game_builder.html').read_text(encoding='utf-8').replace('<head>','<head><script>window.ELITE_ONLINE_BUILDER=true;</script>',1)
@@ -417,6 +421,13 @@ def dispatch(h,path,query):
                 p=json_body(h,4096)
                 if not HEAVY.acquire(False):return fail(h,'Another Builder operation is running',S.CONFLICT)
                 try:return h._send_json(hosted_publish.perform(p))
+                finally:HEAVY.release()
+            if path==BASE+'/hosted-drafts/session/delete-import':
+                from . import hosted_delete, weekly_drafts
+                weekly_drafts.owner_root(root,h)  # individual staff login required
+                p=json_body(h,4096)
+                if not HEAVY.acquire(False):return fail(h,'Another QX operation is running',S.CONFLICT)
+                try:return h._send_json(hosted_delete.delete(p.get('key'),p.get('title'),p.get('revision')))
                 finally:HEAVY.release()
             if path==BASE+'/hosted-drafts/session/sheet-host-notes':
                 from . import sheet_host_notes as notes
