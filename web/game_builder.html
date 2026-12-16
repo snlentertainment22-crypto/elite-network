@@ -7105,6 +7105,40 @@ body[data-elite-workflow="weekly"] #app{grid-template-rows:auto minmax(0,1fr)}
 #eliteSheetDialog{width:min(1500px,96vw);max-height:94vh;overflow:auto;background:#101923;color:#f4f7fb;border:1px solid #52718c;border-radius:14px;padding:22px}
 #eliteSheetDialog::backdrop{background:rgba(0,0,0,.75)} #eliteSheetDialog input,#eliteSheetDialog textarea,#eliteSheetDialog select,#eliteSheetDialog button{background:#1d2a3a;color:#f4f7fb;border:1px solid #617a96;border-radius:6px;padding:9px;font:inherit;box-sizing:border-box;max-width:100%} #eliteSheetDialog button{font-weight:bold;cursor:pointer} #eliteSheetDialog button:disabled{opacity:.45;cursor:default} #eliteSheetDialog input[type=checkbox],#eliteSheetDialog input[type=radio]{width:auto} #eliteSheetDialog label{display:block;margin:6px 0} #eliteSheetDialog textarea,#eliteSheetDialog input[type=text]{width:100%} #eliteSheetDialog h2,#eliteSheetDialog h3{margin:6px 0 10px} #eliteSheetDialog p{line-height:1.4;margin:8px 0} #eliteSheetDialog .esPanel{border:1px solid #425c74;background:#142131;border-radius:9px;padding:13px;margin:12px 0} #eliteSheetDialog .esGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px} #eliteSheetDialog .esAnswer{display:flex;align-items:center;gap:8px} #eliteSheetDialog .esAnswer input[type=text]{flex:1;min-width:0} #eliteSheetDialog .esHint{font-size:13px;color:#bacbdc} #eliteSheetReport{white-space:pre-wrap;overflow-wrap:anywhere} #eliteSheetDialog [hidden]{display:none!important} @media(max-width:650px){#eliteSheetDialog .esGrid{grid-template-columns:1fr}}
 </style>
+<!-- Step 61C3L5: weekly workspace colors only -->
+<style>
+#eliteSheetDialog label:has(> #eliteSheetSlot),
+#eliteSheetDialog label:has(> #eliteSheetCategory),
+#eliteSheetDialog label:has(> #eliteSheetQuestion),
+#eliteSheetDialog label:has(> #eliteSheetNotes),
+#eliteSheetDialog #eliteSheetSongs > h4,
+#eliteSheetDialog #eliteWeeklyMP3 > h4,
+#eliteSheetDialog #eliteSheetPictures > h4,
+#eliteSheetDialog .esPanel:has(> #eliteSheetExport) > h3,
+#eliteSheetDialog #eliteSheetProgressTitle {
+  padding:10px 12px;border-radius:7px;font-weight:700;
+}
+#eliteSheetDialog label:has(> #eliteSheetSlot) {background:#374151;color:#f3f4f6}
+#eliteSheetDialog label:has(> #eliteSheetCategory),
+#eliteSheetDialog label:has(> #eliteSheetQuestion) {background:#493763;color:#e9d5ff}
+#eliteSheetDialog label:has(> #eliteSheetNotes) {background:#544022;color:#ffe0a3}
+#eliteSheetDialog #eliteSheetSongs > h4,
+#eliteSheetDialog #eliteWeeklyMP3 > h4 {background:#493047;color:#fbcfe8}
+#eliteSheetDialog #eliteSheetPictures > h4 {background:#214747;color:#b9f5ed}
+#eliteSheetDialog #eliteSheetPictureList a,
+#eliteSheetDialog #eliteSheetPictureList a:visited {color:#f3dca8;text-decoration:underline;text-underline-offset:3px}
+#eliteSheetDialog #eliteSheetPictureList a:hover {color:#fff4dc}
+#eliteSheetDialog #eliteWeeklyComplete,
+#eliteSheetDialog #eliteWeeklyCompleteBottom {background:#215c39;color:#e0ffe8;border-color:#73bd8c}
+#eliteSheetDialog .esPanel:has(> #eliteSheetExport) > h3,
+#eliteSheetDialog #eliteSheetProgressTitle,
+#eliteSheetDialog #eliteSheetExport {background:#65451c;color:#fff0ca}
+#eliteSheetDialog #eliteSheetExport {border-color:#d1a36a}
+#eliteSheetDialog label:has(> #eliteSheetCategory) > input,
+#eliteSheetDialog label:has(> #eliteSheetQuestion) > textarea,
+#eliteSheetDialog label:has(> #eliteSheetNotes) > textarea {display:block;margin-top:6px;font-weight:400}
+#eliteSheetDialog button:focus-visible,#eliteSheetDialog a:focus-visible {outline:2px solid #fff0ca;outline-offset:3px}
+</style>
 <dialog id="eliteSheetDialog" aria-labelledby="eliteSheetTitle">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="eliteSheetTitle">LUKE &amp; STEVE’S WEEKLY GAME BUILDER</h2><button id="eliteSheetClose" type="button">CLOSE</button></div>
 <p>Import your weekly Elite workbook, review its 24 positions and create an initial QX game using the approved master. This sheet review is not a saved game draft; edits made in the separate draft editor are not included in this export.</p>
