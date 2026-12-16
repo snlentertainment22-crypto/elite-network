@@ -234,6 +234,71 @@ def install_resource(h,root,kind):
         return h._send_json({'ok':True})
     finally:HEAVY.release()
 
+# Weekly reference retrieval only. No proxy credentials or redirects to private addresses.
+PICTURE_FETCH_LIMIT = threading.BoundedSemaphore(2)
+def fetch_weekly_picture(url):
+    import socket, ssl, ipaddress, http.client, io, warnings
+    from urllib.parse import urlsplit, urljoin
+    from PIL import Image, ImageOps
+    if not isinstance(url,str) or len(url)>4096:raise ValueError('Invalid picture URL')
+    deadline=time.monotonic()+20
+    context=ssl.create_default_context()
+    def public_ip(address):
+        ip=ipaddress.ip_address(address)
+        if ip.version==6 and ip.ipv4_mapped:ip=ip.ipv4_mapped
+        return ip.is_global and not ip.is_multicast and not ip.is_reserved and not ip.is_loopback and not ip.is_link_local and not ip.is_unspecified
+    for hop in range(4):
+        if len(url)>4096 or any(ord(c)<33 or ord(c)>126 for c in url) or '\\' in url:raise ValueError('Invalid picture URL')
+        u=urlsplit(url);host=u.hostname
+        if u.scheme!='https' or not host or u.username is not None or u.password is not None or u.port not in (None,443) or not re.fullmatch(r'[a-zA-Z0-9.-]+',host) or host.lower().rstrip('.')=='play.elitetrivia.net':raise ValueError('Only public HTTPS image URLs are supported')
+        addresses=socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)
+        if not addresses or any(not public_ip(item[4][0]) for item in addresses):raise ValueError('Non-public image address blocked')
+        # Pin the verified address: do not resolve the hostname again during connection.
+        family,kind,proto,_,addr=addresses[0]
+        remaining=deadline-time.monotonic()
+        if remaining<=0:raise ValueError('Image download timed out')
+        conn=http.client.HTTPSConnection(host,443,timeout=min(6,remaining),context=context)
+        raw=socket.socket(family,kind,proto)
+        try:
+            raw.settimeout(min(6,remaining));raw.connect(addr)
+            conn.sock=context.wrap_socket(raw,server_hostname=host)
+            conn.request('GET',(u.path or '/')+('?' + u.query if u.query else ''),headers={'User-Agent':'EliteTriviaBuilder/1.0','Accept':'image/jpeg,image/png,image/webp','Accept-Encoding':'identity','Connection':'close'})
+            response=conn.getresponse()
+            if response.status in (301,302,303,307,308):
+                location=response.getheader('Location')
+                if not location or hop==3:raise ValueError('Image redirect limit reached')
+                url=urljoin(url,location);continue
+            if response.status!=200:raise ValueError('Image provider refused the download')
+            if response.getheader('Content-Encoding','identity').lower()!='identity':raise ValueError('Unsupported image encoding')
+            length=response.getheader('Content-Length')
+            if length and not 0<int(length)<=10*1024**2:raise ValueError('Image exceeds 10 MiB')
+            data=bytearray()
+            while True:
+                if time.monotonic()>deadline:raise ValueError('Image download timed out')
+                chunk=response.read1(65536)
+                if not chunk:break
+                data.extend(chunk)
+                if len(data)>10*1024**2:raise ValueError('Image exceeds 10 MiB')
+            with warnings.catch_warnings():
+                warnings.simplefilter('error',Image.DecompressionBombWarning)
+                with Image.open(io.BytesIO(data)) as image:
+                    if image.format not in ('JPEG','PNG','WEBP') or image.width*image.height>16_000_000:raise ValueError('Unsupported image or dimensions')
+                    image.load();image=ImageOps.exif_transpose(image);image.thumbnail((1000,1000));out=io.BytesIO();image.convert('RGBA').save(out,format='PNG')
+                    return out.getvalue()
+        finally:
+            conn.close();raw.close()
+    raise ValueError('Image unavailable')
+
+def weekly_picture(h):
+    payload=json_body(h,8192)
+    if set(payload)!={'url'}:raise ValueError('Invalid picture request')
+    if not PICTURE_FETCH_LIMIT.acquire(False):return fail(h,'Picture retrieval busy; try again',S.TOO_MANY_REQUESTS)
+    try:
+        try:data=fetch_weekly_picture(payload['url'])
+        except Exception:return fail(h,'Could not retrieve this picture. Try another suggestion or upload your own.',S.BAD_REQUEST)
+        return h._send_bytes(data,'image/png')
+    finally:PICTURE_FETCH_LIMIT.release()
+
 def stage_weekly_mp3(h, entries, remaining, folder, read_exact):
     """Stream private weekly uploads to the temporary export directory."""
     from . import saved_qx_pictures as pic
@@ -360,6 +425,7 @@ def dispatch(h,path,query):
                 except notes.ResearchUnavailable as exc:
                     return fail(h,str(exc),S.SERVICE_UNAVAILABLE)
                 return h._send_json({'ok':True,**result})
+            if path==BASE+'/hosted-drafts/session/sheet-picture':return weekly_picture(h)
             if path==BASE+'/hosted-drafts/session/sheet-export':return export(h,root)
             if path==BASE+'/hosted-drafts/session/saved-export':return export_saved(h,root)
             if path==BASE+'/hosted-drafts/session/import-qx':
