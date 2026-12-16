@@ -234,22 +234,46 @@ def install_resource(h,root,kind):
         return h._send_json({'ok':True})
     finally:HEAVY.release()
 
+def stage_weekly_mp3(h, entries, remaining, folder, read_exact):
+    """Stream private weekly uploads to the temporary export directory."""
+    from . import saved_qx_pictures as pic
+    if not isinstance(entries,list) or len(entries)>len(pic.SLOTS):raise ValueError('Invalid timer music list')
+    seen=set();total=0
+    for entry in entries:
+        if not isinstance(entry,dict) or set(entry)!={'slot','size'}:raise ValueError('Invalid timer music metadata')
+        slot=entry['slot'];size=entry['size']
+        if not isinstance(slot,str) or slot not in pic.SLOTS or slot in seen or type(size) is not int or not 4096<=size<=32*1024**2:raise ValueError('Invalid timer music slot or size')
+        seen.add(slot);total+=size
+    if total!=remaining or total>64*1024**2:raise ValueError('Timer music upload length mismatch or exceeds 64 MiB')
+    selections=[]
+    for entry in entries:
+        slot=entry['slot'];target=Path(folder)/(slot+'.mp3')
+        with target.open('xb') as out:read_exact(h,entry['size'],out)
+        with target.open('rb') as stream:
+            prefix=stream.read(3)
+            if not (prefix==b'ID3' or prefix[:2] in (b'\xff\xfb',b'\xff\xf3',b'\xff\xf2')):raise ValueError(slot+': invalid MP3')
+            stream.seek(0);digest=hashlib.file_digest(stream,'sha256').hexdigest()
+        selections.append({'slot':slot,'path':str(target),'sha256':digest})
+    return selections
+
 def export(h,root):
     from . import sheet_qx_export as e, sheet_qx_font as f
     if h.headers.get('Content-Type')!='application/octet-stream' or h.headers.get('X-Elite-Sheet-QX')!='1':return fail(h,'Invalid export request')
-    n=body_length(h,30*1024**2)
-    if h.headers.get('X-Elite-Use-Master')!='1' or int(h.headers.get('X-Elite-Row-Bytes','0'))!=n:return fail(h,'Use the approved server master',S.BAD_REQUEST)
+    n=body_length(h,94*1024**2)
+    meta=int(h.headers.get('X-Elite-Row-Bytes','0'))
+    if h.headers.get('X-Elite-Use-Master')!='1' or not 0<meta<=min(n,30*1024**2) or n-meta>64*1024**2:return fail(h,'Use the approved server master',S.BAD_REQUEST)
     p=master_path(root)
     if p.is_symlink() or not p.is_file():return fail(h,'Install the shared master in Builder resources first',S.CONFLICT)
     if not HEAVY.acquire(False):return fail(h,'Another QX operation is running',S.CONFLICT)
     try:
-        data=json.loads(e.read_exact(h,n).decode('utf-8'));rows=e.clean_rows(data['rows']);font=f.find_font() if data.get('autofit') is True else None
+        data=json.loads(e.read_exact(h,meta).decode('utf-8'));rows=e.clean_rows(data['rows']);font=f.find_font() if data.get('autofit') is True else None
         if data.get('autofit') is True and not font:raise ValueError('Exact Days One font not installed')
         if shutil.disk_usage(tempfile.gettempdir()).free<p.stat().st_size*5+RESERVE:raise ValueError('Insufficient temporary storage')
         with tempfile.TemporaryDirectory(prefix='elite-online-qx-') as d:
             from . import saved_qx_pictures as pic
             pictures=pic.stage_sheet(data.get('pictures',{}),Path(d))
-            src=Path(d)/'template.qx';dst=Path(d)/'export.qx';settings=Path(d)/'settings.json';shutil.copyfile(p,src);settings.write_text(json.dumps({'rows':rows,'pictures':pictures}),encoding='utf-8')
+            selections=stage_weekly_mp3(h,data.get('music',[]),n-meta,Path(d),e.read_exact)
+            src=Path(d)/'template.qx';dst=Path(d)/'export.qx';settings=Path(d)/'settings.json';shutil.copyfile(p,src);settings.write_text(json.dumps({'rows':rows,'pictures':pictures,'selections':selections}),encoding='utf-8')
             del data
             summary=json.loads(run_worker('sheet-export-56c3',src,dst,settings,font or '').splitlines()[-1])
             summary['warnings']=summary['warnings'][:12]
