@@ -6,14 +6,15 @@ from . import hosted_review as review, hosted_sessions as sessions
 MAX_BYTES=300*1024**2
 HOST='host.elitetrivia.net'
 
-def make_package(key, destination, expected_revision):
+def make_package(key, destination, expected_revision, expected_saved_revision=None):
     # Existing edit transaction gate ensures a consistent snapshot of saved edits.
     # Media files are immutable and content-addressed; verify each hash while copying.
     with sessions.db():
         draft=review.detail(key)
         if draft['edit_revision']!=expected_revision:raise ValueError('Draft changed in another window; reopen it before publishing')
+        if expected_saved_revision is not None and draft['saved_state']['revision']!=expected_saved_revision:raise ValueError('Saved draft or picture layout changed; refresh the draft before publishing')
         data=copy.deepcopy(draft['manifest']); data['title']=draft['title']
-        layouts=sessions.read_layout(sessions.layout_file(key)[0]); data['picture_layout_v1']=layouts
+        data['picture_layout_v1']=draft['picture_layout']
         row=review.records(key); folder=review.edit_folder(row)
         refs=set()
         def collect(x):
@@ -71,7 +72,7 @@ def perform(p):
     action=p.get('action')
     if action=='publish':
         with tempfile.TemporaryDirectory(prefix='elite-hosted-publish-') as folder:
-            target=Path(folder)/'game.zip';key=make_package(p.get('key',''),target,p.get('expected_edit_revision'))
+            target=Path(folder)/'game.zip';key=make_package(p.get('key',''),target,p.get('expected_edit_revision'),p.get('expected_saved_revision'))
             result=call('publish',target)
             if result.get('game_key')!=key:raise ValueError('Self-Host version fingerprint mismatch')
             return result

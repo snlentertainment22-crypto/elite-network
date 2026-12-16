@@ -16,19 +16,26 @@ def main():
         extractor.run(source,tools/'qx_engine.py',output)
         return
     if mode=='master':
-        # Validate the approved layout; normalize only the disposable copy.
+        # Accept only the locally tested master. Keep the older master on disk.
+        from . import saved_qx_export as saved
+        if saved.sha(source)!=saved.MASTER_SHA256:raise ValueError('Select the exact verified MASTER ELITE TEMPLATE 56C3.qx')
+        # Validate the approved layout; no fixed-offset normalization.
         import shutil
         _, parser, slides=f.parse(source); groups=f.groups(parser,slides)
         for slot,label in t.DEFAULTS.items():
             text=parser.resolve(parser.resolve(groups[slot][0]['Slide+m_question'])['TextItem+m_text'])
-            if text.splitlines()[1]!=label:raise ValueError('Select the updated 56C1 master, not the old template')
+            if text.splitlines()[1]!=label:raise ValueError('Select the verified 56C3 master')
         col=parser.resolve(groups['R4Q6'][1]['Slide+m_slideItems'])
         for ref in parser.resolve(col['_items'])[:col['_size']]:
             item=parser.resolve(ref)
             if isinstance(item,dict) and item.get('_class')=='IQLib.TextShape' and parser.resolve(item.get('_text')) in ('First & Last Name','First & Last'):
                 raise ValueError('Old Final Wager graphic remains')
         shutil.copyfile(source,output)
-        t.normalize_master(output)
+        return
+    if mode in ('saved-export','sheet-export-56c3'):
+        from . import saved_qx_export as saved
+        settings=json.loads(Path(settings_path).read_text(encoding='utf-8'))
+        print(json.dumps(saved.build_saved(source,output,settings['rows'],font,settings.get('selections',[]),settings.get('pictures',{}))))
         return
     if mode!='export':raise ValueError('Invalid worker operation')
     settings=json.loads(Path(settings_path).read_text(encoding='utf-8'))

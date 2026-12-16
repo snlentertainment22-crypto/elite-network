@@ -62,7 +62,7 @@ def find_font():
             except OSError:pass
     return None
 
-def fit(text,width,height,font_path,ceiling=70,scale=1.0,category=False):
+def fit(text,width,height,font_path,ceiling=70,scale=1.0,category=False,avoid_orphan=True):
     # QX's GraphicsUnit.Point is estimated at 96 DPI. Conservative margins
     # account for differences between Pillow and Windows GDI rendering.
     # Never insert line breaks or edit question/answer content.
@@ -85,11 +85,20 @@ def fit(text,width,height,font_path,ceiling=70,scale=1.0,category=False):
         if not valid:continue
         ascent,descent=f.getmetrics()
         if (ascent+descent)*len(lines)>height:continue
-        orphan=not category and len(lines)>1 and len(lines[-1].split())==1 and len(text.split())>3
+        orphan=avoid_orphan and not category and len(lines)>1 and len(lines[-1].split())==1 and len(text.split())>3
         candidate=(size,orphan,lines)
         if best is None:best=candidate
         if not orphan:return candidate
     return best
+
+def same_graph(a,b):
+    # Parsed sound loudness can be NaN. Compare its binary representation,
+    # including NaN payloads and signed zero, rather than ignoring the field.
+    if type(a) is not type(b):return False
+    if isinstance(a,float):return struct.pack('<d',a)==struct.pack('<d',b)
+    if isinstance(a,dict):return a.keys()==b.keys() and all(same_graph(a[k],b[k]) for k in a)
+    if isinstance(a,(list,tuple)):return len(a)==len(b) and all(same_graph(x,y) for x,y in zip(a,b))
+    return a==b
 
 def apply(path,rows,font_path,categories_only=False):
     raw,p,slides=parse(path); grouped=groups(p,slides); output=bytearray(raw); changes=[]; warnings=[]; targets=[]
@@ -124,26 +133,27 @@ def apply(path,rows,font_path,categories_only=False):
             warnings.append(f'{slot} {role}: unsupported/shared font; unchanged');continue
         w=o['SlideItem+m_width'];h=o['SlideItem+m_height'];indent=max(0,o.get('TextItem+m_indent',0),o.get('_labelsize',0) if role.startswith('answer') else 0)
         if role=='category':
-            # Keep special layouts at their existing calibration. Standard
-            # categories can use the less conservative 70pt fit estimate.
-            special_category = slot in ('R3Q2','R3Q4','R4Q2','R4Q5','R4Q6')
-            special_category = special_category or 'fastest answer' in text.casefold()
-            result=fit(text,(w-indent)*.94,h*.94,font_path,70,scale=1.15 if special_category else 1.25,category=True)
+            # Studio visual calibration, Dec 15: extra-line layouts fit 65pt
+            # where the previous estimate returned 53-55. Still shrink for long text.
+            extra_heading = slot in ('R3Q4','R4Q6') or 'fastest answer' in text.casefold()
+            category_ceiling = 65 if extra_heading else 70
+            category_scale = 1.45 if extra_heading else 1.25
+            result=fit(text,(w-indent)*.94,h*.94,font_path,category_ceiling,scale=category_scale,category=True)
         elif role=='question' and slot!='R4Q6':
             # December 14 calibration: median manual increase 20.8%;
             # use 15% and a 62pt ceiling to leave a margin for remaining large text.
             result=fit(text,(w-indent)*.91,h*.88,font_path,62,scale=1.15)
         elif role.startswith('answer'):
-            # Same calibration already used for standard question text.
-            # Keep the ceiling, existing margins and orphan-line handling.
-            result=fit(text,(w-indent)*.91,h*.88,font_path,70,scale=1.15)
+            # All rounds may reach 70; retain the calibrated six-answer fit scale.
+            answer_ceiling, answer_scale = (70, 1.40) if slot.startswith('R4') else (70, 1.15)
+            result=fit(text,(w-indent)*.91,h*.88,font_path,answer_ceiling,scale=answer_scale,avoid_orphan=False)
         else:
             result=fit(text,(w-indent)*.91,h*.88,font_path,70)
         if result is None:
             warnings.append(f'{slot} {role}: no safe estimated fit >=30; unchanged');continue
         size,orphan,lines=result
         if orphan:warnings.append(f'{slot} {role}: single-word final line may remain')
-        if role.startswith('answer') and size<70:warnings.append(f'{slot} {role}: estimated font {size}, below target 70')
+        if role.startswith('answer') and size<answer_ceiling:warnings.append(f'{slot} {role}: estimated font {size}, below target {answer_ceiling}')
         if old==size and limit==size:continue
         for oid,field,value in [(ident,'TextItem+_fontSizeLimit',limit),(f['_id'],'Size',old)]:
             start,end,t=p.fields[oid,field];fmt='<f' if t==11 else '<d'
@@ -154,8 +164,8 @@ def apply(path,rows,font_path,categories_only=False):
     after=FontParser(bytes(output));after.run()
     for ident,fid,size,slot,role in changes:
         if after.ob[ident]['TextItem+_fontSizeLimit']!=size or after.ob[fid]['Size']!=size:raise ValueError('Font field verification failed')
-        p.ob[ident]['TextItem+_fontSizeLimit']=size;p.ob[fid]['Size']=size
-    if p.ob!=after.ob:raise ValueError('Unexpected changes outside intended font fields')
+        p.ob[ident]['TextItem+_fontSizeLimit']=float(size);p.ob[fid]['Size']=float(size)
+    if not same_graph(p.ob,after.ob):raise ValueError('Unexpected changes outside intended font fields')
     if changes:
         dst=Path(path).with_suffix('.font-temp.qx');qx_engine.replace_stream_same_size(path,dst,'slides',bytes(output))
         if qx_engine.extract_stream(dst,'slides')!=bytes(output):raise ValueError('QX font stream verification failed')

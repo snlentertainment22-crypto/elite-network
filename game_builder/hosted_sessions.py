@@ -227,7 +227,8 @@ def picture_layout(c,event,action,p):
         os.replace(tmp,path)
     finally:
         if tmp is not None and tmp.exists():tmp.unlink()
-    return {'layout':data}
+    row=review.records(key)
+    return {'layout':data,'saved_state':review.saved_state(row,review.read_edits(row),data)}
 
 # STEP55D2: edits share the existing localhost-only transaction gate.
 def question_edit(event,action,p):

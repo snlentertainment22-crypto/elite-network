@@ -66,7 +66,42 @@ def db_connection(db):
         conn.close(); raise ValueError('Not an initialized Elite Game Builder database')
     return conn
 
-def import_review(folder, db, private_root):
+# Original containers are immutable private inputs for future round-trip export.
+# Never expose them via media routes or replace a different source.
+ORIGINAL_NAME = 'original.qx'
+
+def verify_original(path, expected):
+    path=Path(path)
+    require(path.is_file() and not path.is_symlink(), 'Original QX missing or linked')
+    require(8 <= path.stat().st_size <= 512*1024**2, 'Invalid original QX size')
+    with path.open('rb') as f:
+        require(f.read(8)==bytes.fromhex('D0CF11E0A1B11AE1'), 'Invalid original QX container')
+    require(digest(path)==expected, 'Original QX fingerprint mismatch')
+    return path
+
+def retain_original(source, directory, expected):
+    source=verify_original(source,expected)
+    dest=directory/ORIGINAL_NAME
+    if dest.exists() or dest.is_symlink():
+        verify_original(dest,expected)
+        return False
+    require(shutil.disk_usage(directory).free>=source.stat().st_size+128*1024**2,
+            'Insufficient storage to retain original QX')
+    tmp=None
+    try:
+        with tempfile.NamedTemporaryFile(dir=directory,prefix='.original-qx-',delete=False) as f:
+            tmp=Path(f.name)
+            with source.open('rb') as src: shutil.copyfileobj(src,f,1024*1024)
+            f.flush();os.fsync(f.fileno())
+        verify_original(tmp,expected)
+        # Existing import transaction serializes writes for this draft.
+        require(not dest.exists() and not dest.is_symlink(), 'Original QX destination conflict')
+        os.replace(tmp,dest)
+        return True
+    finally:
+        if tmp is not None:tmp.unlink(missing_ok=True)
+
+def import_review(folder, db, private_root, original_qx=None):
     folder=Path(folder).resolve(strict=True); data,raw=load_review(folder)
     db=Path(db).resolve(strict=True); private_root=Path(private_root).resolve()
     if private_root.is_relative_to(PROJECT.resolve()):
@@ -76,7 +111,7 @@ def import_review(folder, db, private_root):
     key='hosted-'+hashlib.sha256(raw).hexdigest()
     target=private_root/key
     private_root.mkdir(parents=True,exist_ok=True)
-    conn=db_connection(db); staged=None; created=False
+    conn=db_connection(db); staged=None; created=False; original_added=False
     try:
         conn.execute('BEGIN IMMEDIATE')
         conn.execute('''CREATE TABLE IF NOT EXISTS hosted_game_drafts (
@@ -97,6 +132,8 @@ def import_review(folder, db, private_root):
                 dest=staged/a['file']; shutil.copyfile(folder/a['file'],dest)
                 require(dest.stat().st_size==a['size'] and digest(dest)==a['sha256'],'Copied asset integrity failure')
             staged.rename(target); staged=None; created=True
+        if original_qx is not None:
+            original_added=retain_original(original_qx,target,data['source_sha256'])
         if not existing:
             conn.execute('INSERT INTO hosted_game_drafts VALUES (?,?,?,?,?,?,?)', (key,Path(data['source_file']).stem,data['source_sha256'],raw.decode('utf8'),str(target),'PRIVATE_DRAFT',datetime.now(timezone.utc).isoformat()))
         conn.commit()
@@ -104,6 +141,7 @@ def import_review(folder, db, private_root):
     except BaseException:
         conn.rollback()
         if created: shutil.rmtree(target)
+        elif original_added: (target/ORIGINAL_NAME).unlink(missing_ok=True)
         raise
     finally:
         if staged: shutil.rmtree(staged)

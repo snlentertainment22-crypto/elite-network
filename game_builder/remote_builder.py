@@ -123,7 +123,7 @@ def workspace():
             finally:tmp.unlink(missing_ok=True)
     return root
 
-def master_path(root):return root/'MASTER ELITE TEMPLATE 56C1.qx'
+def master_path(root):return root/'MASTER ELITE TEMPLATE 56C3.qx'
 def memory_guard():
     # Fail closed when measured headroom is low. On non-cgroup test hosts,
     # the worker's own address-space limit still bounds each job.
@@ -207,7 +207,7 @@ def setup_status(h,root):
     return h._send_json({'ok':True,'online':True,'master_available':p.is_file() and not p.is_symlink(),'font_available':f.find_font() is not None,'private_free_mb':shutil.disk_usage(root).free//1024**2})
 
 def setup_page(h):
-    return h._send_bytes(b'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elite Builder setup</title><style>body{font:17px system-ui;background:#101927;color:white;max-width:700px;margin:40px auto;padding:20px}section{border:1px solid #60768d;padding:20px;margin:16px 0}button,input{font:inherit;margin:10px 0}a{color:#9ed1ff}p{line-height:1.45}</style></head><body><h1>Elite Builder resources</h1><p>One-time setup for the shared online Builder. The approved master and exact font are stored privately. Existing resources cannot be overwritten here.</p><p id="status"></p><section><label>Revised master QX<br><input id="master" type="file" accept=".qx"></label><br><button id="uploadMaster">Install approved master</button></section><section><label>Days One font (TTF/OTF)<br><input id="font" type="file" accept=".ttf,.otf"></label><br><button id="uploadFont">Install exact font</button></section><p id="result" role="status"></p><a href="/game-builder">Return to Game Builder</a><script>const b='/api/admin/game-builder/resources/',$=id=>document.getElementById(id);async function status(){const r=await fetch(b+'status');const j=await r.json();if(!r.ok)throw Error(j.error);$('status').textContent=`Master: ${j.master_available?'ready':'missing'} | Days One: ${j.font_available?'ready':'missing'} | Private disk free: ${j.private_free_mb} MiB`;$('uploadMaster').disabled=j.master_available;$('uploadFont').disabled=j.font_available;}async function upload(kind){const f=$(kind).files[0];if(!f)return;$('uploadMaster').disabled=$('uploadFont').disabled=true;$('result').textContent='Uploading and verifying...';try{const r=await fetch(b+kind,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Elite-Builder-Resource':'1'},body:f});const j=await r.json();if(!r.ok)throw Error(j.error);$('result').textContent='Resource verified and saved.'}catch(e){$('result').textContent=e.message}finally{await status()}}$('uploadMaster').onclick=()=>upload('master');$('uploadFont').onclick=()=>upload('font');status().catch(e=>$('status').textContent=e.message)</script></body></html>''','text/html; charset=utf-8')
+    return h._send_bytes(b'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elite Builder setup</title><style>body{font:17px system-ui;background:#101927;color:white;max-width:700px;margin:40px auto;padding:20px}section{border:1px solid #60768d;padding:20px;margin:16px 0}button,input{font:inherit;margin:10px 0}a{color:#9ed1ff}p{line-height:1.45}</style></head><body><h1>Elite Builder resources</h1><p>One-time setup for the shared online Builder. Install the verified MASTER ELITE TEMPLATE 56C3.qx. The previous master remains private and unchanged. Existing resources cannot be overwritten here.</p><p id="status"></p><section><label>Revised master QX<br><input id="master" type="file" accept=".qx"></label><br><button id="uploadMaster">Install approved master</button></section><section><label>Days One font (TTF/OTF)<br><input id="font" type="file" accept=".ttf,.otf"></label><br><button id="uploadFont">Install exact font</button></section><p id="result" role="status"></p><a href="/game-builder">Return to Game Builder</a><script>const b='/api/admin/game-builder/resources/',$=id=>document.getElementById(id);async function status(){const r=await fetch(b+'status');const j=await r.json();if(!r.ok)throw Error(j.error);$('status').textContent=`Master: ${j.master_available?'ready':'missing'} | Days One: ${j.font_available?'ready':'missing'} | Private disk free: ${j.private_free_mb} MiB`;$('uploadMaster').disabled=j.master_available;$('uploadFont').disabled=j.font_available;}async function upload(kind){const f=$(kind).files[0];if(!f)return;$('uploadMaster').disabled=$('uploadFont').disabled=true;$('result').textContent='Uploading and verifying...';try{const r=await fetch(b+kind,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Elite-Builder-Resource':'1'},body:f});const j=await r.json();if(!r.ok)throw Error(j.error);$('result').textContent='Resource verified and saved.'}catch(e){$('result').textContent=e.message}finally{await status()}}$('uploadMaster').onclick=()=>upload('master');$('uploadFont').onclick=()=>upload('font');status().catch(e=>$('status').textContent=e.message)</script></body></html>''','text/html; charset=utf-8')
 
 def install_resource(h,root,kind):
     from . import sheet_qx_export as e
@@ -237,7 +237,7 @@ def install_resource(h,root,kind):
 def export(h,root):
     from . import sheet_qx_export as e, sheet_qx_font as f
     if h.headers.get('Content-Type')!='application/octet-stream' or h.headers.get('X-Elite-Sheet-QX')!='1':return fail(h,'Invalid export request')
-    n=body_length(h,e.MAX_JSON)
+    n=body_length(h,30*1024**2)
     if h.headers.get('X-Elite-Use-Master')!='1' or int(h.headers.get('X-Elite-Row-Bytes','0'))!=n:return fail(h,'Use the approved server master',S.BAD_REQUEST)
     p=master_path(root)
     if p.is_symlink() or not p.is_file():return fail(h,'Install the shared master in Builder resources first',S.CONFLICT)
@@ -247,9 +247,47 @@ def export(h,root):
         if data.get('autofit') is True and not font:raise ValueError('Exact Days One font not installed')
         if shutil.disk_usage(tempfile.gettempdir()).free<p.stat().st_size*5+RESERVE:raise ValueError('Insufficient temporary storage')
         with tempfile.TemporaryDirectory(prefix='elite-online-qx-') as d:
-            src=Path(d)/'template.qx';dst=Path(d)/'export.qx';settings=Path(d)/'settings.json';shutil.copyfile(p,src);settings.write_text(json.dumps({'rows':rows}),encoding='utf-8')
-            summary=json.loads(run_worker('export',src,dst,settings,font or '').splitlines()[-1])
+            from . import saved_qx_pictures as pic
+            pictures=pic.stage_sheet(data.get('pictures',{}),Path(d))
+            src=Path(d)/'template.qx';dst=Path(d)/'export.qx';settings=Path(d)/'settings.json';shutil.copyfile(p,src);settings.write_text(json.dumps({'rows':rows,'pictures':pictures}),encoding='utf-8')
+            del data
+            summary=json.loads(run_worker('sheet-export-56c3',src,dst,settings,font or '').splitlines()[-1])
+            summary['warnings']=summary['warnings'][:12]
             h.send_response(S.OK);h.send_header('Content-Type','application/octet-stream');h.send_header('Content-Length',str(dst.stat().st_size));h.send_header('Cache-Control','no-store');h.send_header('Content-Disposition','attachment; filename="Elite-Game-Converted.qx"');h.send_header('X-Elite-QX-Review',quote(json.dumps(summary,ensure_ascii=True)));h.end_headers()
+            with dst.open('rb') as stream:shutil.copyfileobj(stream,h.wfile,1024*1024)
+    finally:HEAVY.release()
+
+def export_saved(h,root):
+    from . import hosted_review as review, sheet_qx_export as e, sheet_qx_font as f, saved_qx_export as saved
+    if not origin_ok(h):return fail(h,'Same-origin request required')
+    data=json_body(h,4096)
+    if set(data)!={'key','revision','confirm_manual'} or data['confirm_manual'] is not True or not isinstance(data['key'],str) or not isinstance(data['revision'],str):raise ValueError('Refresh the draft and confirm manual media finishing')
+    if not re.fullmatch(r'[0-9a-f]{64}',data['revision']):raise ValueError('Invalid saved revision')
+    master=master_path(root)
+    if master.is_symlink() or not master.is_file():return fail(h,'Install the approved shared master first',S.CONFLICT)
+    if not HEAVY.acquire(False):return fail(h,'Another QX operation is running',S.CONFLICT)
+    try:
+        draft=review.detail(data['key'])
+        if draft['saved_state']['revision']!=data['revision']:return fail(h,'Saved draft changed. Refresh before exporting.',S.CONFLICT)
+        rows,warnings=saved.rows_from_draft(draft,e.clean_rows)
+        font=f.find_font()
+        if not font:raise ValueError('Exact Days One font not installed')
+        if shutil.disk_usage(tempfile.gettempdir()).free<master.stat().st_size*5+RESERVE:raise ValueError('Insufficient temporary storage')
+        original=saved.sha(master)
+        with tempfile.TemporaryDirectory(prefix='elite-saved-qx-') as d:
+            src=Path(d)/'master.qx';dst=Path(d)/'export.qx';settings=Path(d)/'settings.json'
+            from . import saved_qx_media as media
+            selections=media.stage(draft,Path(d),review.asset)
+            from . import saved_qx_pictures as pic
+            pictures=pic.stage_saved(draft,Path(d),review.asset)
+            shutil.copyfile(master,src);settings.write_text(json.dumps({'rows':rows,'selections':selections,'pictures':pictures}),encoding='utf-8')
+            summary=json.loads(run_worker('saved-export',src,dst,settings,font).splitlines()[-1])
+            if saved.sha(master)!=original:raise ValueError('Master changed during export')
+            if review.detail(data['key'])['saved_state']['revision']!=data['revision']:return fail(h,'Saved draft changed during export. Refresh and retry.',S.CONFLICT)
+            summary['revision']=data['revision'];summary['manual']+=warnings;summary['warnings']=summary['warnings'][:12]
+            # Bound the HTTP header; complete manual warning remains visible in the browser.
+            summary['manual']=[x[:300] for x in summary['manual']]
+            h.send_response(S.OK);h.send_header('Content-Type','application/octet-stream');h.send_header('Content-Length',str(dst.stat().st_size));h.send_header('Cache-Control','no-store');h.send_header('Content-Disposition','attachment; filename="Elite-Saved-Draft-REVIEW.qx"');h.send_header('X-Elite-QX-Review',quote(json.dumps(summary,ensure_ascii=True)));h.end_headers()
             with dst.open('rb') as stream:shutil.copyfileobj(stream,h.wfile,1024*1024)
     finally:HEAVY.release()
 
@@ -299,6 +337,7 @@ def dispatch(h,path,query):
                     return fail(h,str(exc),S.SERVICE_UNAVAILABLE)
                 return h._send_json({'ok':True,**result})
             if path==BASE+'/hosted-drafts/session/sheet-export':return export(h,root)
+            if path==BASE+'/hosted-drafts/session/saved-export':return export_saved(h,root)
             if path==BASE+'/hosted-drafts/session/import-qx':
                 if not HEAVY.acquire(False):return fail(h,'Another QX operation is running',S.CONFLICT)
                 try:

@@ -1,5 +1,6 @@
 """Read-only localhost review of private hosted drafts. No publishing."""
 import os, json, re, sqlite3, ipaddress, hashlib
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 from http import HTTPStatus
@@ -171,10 +172,25 @@ def apply_edits(row,data,edits):
 def edit_revision(edits):
     return hashlib.sha256(json.dumps(edits,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode('utf-8')).hexdigest()
 
+def saved_state(row,edits,layouts):
+    """Fingerprint both saved overlays; never include transient browser edits."""
+    revision=edit_revision({'draft_key':row['draft_key'],'question_edits':edits,'picture_layout':layouts})
+    folder=edit_folder(row)
+    stamps=[]
+    for name in ('question_edits_v1.json','picture_layout_v1.json'):
+        path=folder/name
+        if path.is_symlink():raise ValueError('Invalid saved overlay')
+        if path.is_file():stamps.append(path.stat().st_mtime)
+    return {'revision':revision,'saved_at':datetime.fromtimestamp(max(stamps),timezone.utc).isoformat() if stamps else row['created_at'], 'edited':bool(stamps)}
+
 def detail(key):
     row=records(key); data=json.loads(row['manifest_json'])
     edits=read_edits(row)
-    return {'draft_key':key,'title':row['title'],'status':row['status'], 'manifest':apply_edits(row,data,edits), 'question_edits':edits, 'edit_revision':edit_revision(edits)}
+    from .hosted_sessions import read_layout
+    layout_path=edit_folder(row)/'picture_layout_v1.json'
+    if layout_path.is_symlink():raise ValueError('Invalid saved picture layout')
+    layouts=read_layout(layout_path)
+    return {'draft_key':key,'title':row['title'],'status':row['status'], 'manifest':apply_edits(row,data,edits), 'question_edits':edits, 'edit_revision':edit_revision(edits), 'picture_layout':layouts, 'saved_state':saved_state(row,edits,layouts)}
 
 def asset(key, name):
     if not ASSET.fullmatch(name):raise LookupError('Media not found')

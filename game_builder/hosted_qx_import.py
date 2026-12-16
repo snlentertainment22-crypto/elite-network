@@ -50,7 +50,7 @@ def respond(h):
                 print('QX import extractor rejected file:',proc.stderr[-2000:])
                 raise ValueError('QX extraction failed. Check that this is a completed game using the supported Elite template; see local server output.')
             manifest,_=drafts.load_review(out)
-            if online and shutil.disk_usage(root).free < sum(a['size'] for a in manifest['assets'].values())+db.stat().st_size+128*1024**2:raise ValueError('Insufficient persistent storage for extracted media.')
+            if shutil.disk_usage(root).free < sum(a['size'] for a in manifest['assets'].values())+length+db.stat().st_size+128*1024**2:raise ValueError('Insufficient storage for extracted media and original QX.')
             backups=root/'database_backups';backups.mkdir(exist_ok=True)
             if backups.is_symlink():raise ValueError('Unsafe database backup directory.')
             backup=backups/('question_bank.before-step56a-'+datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S-%f')+'.sqlite3')
@@ -58,7 +58,7 @@ def respond(h):
             try:
                 with sqlite3.connect(backup) as dest:source.backup(dest)
             finally:source.close()
-            result=drafts.import_review(out,db,root)
+            result=drafts.import_review(out,db,root,original_qx=qx)
             result.pop('asset_directory',None)
             return h._send_json({'ok':True,'draft':result})
     except subprocess.TimeoutExpired:return fail('QX extraction timed out; no draft published.',HTTPStatus.REQUEST_TIMEOUT)
