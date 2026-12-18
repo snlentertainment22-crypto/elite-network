@@ -136,7 +136,7 @@ def apply(path,rows,font_path,categories_only=False):
             # Studio visual calibration, Dec 15: extra-line layouts fit 65pt
             # where the previous estimate returned 53-55. Still shrink for long text.
             extra_heading = slot in ('R3Q4','R4Q6') or 'fastest answer' in text.casefold()
-            category_ceiling = 65 if extra_heading else 70
+            category_ceiling = 70
             category_scale = 1.45 if extra_heading else 1.25
             result=fit(text,(w-indent)*.94,h*.94,font_path,category_ceiling,scale=category_scale,category=True)
         elif role=='question' and slot!='R4Q6':
@@ -145,7 +145,7 @@ def apply(path,rows,font_path,categories_only=False):
             result=fit(text,(w-indent)*.91,h*.88,font_path,62,scale=1.15)
         elif role.startswith('answer'):
             # All rounds may reach 70; retain the calibrated six-answer fit scale.
-            answer_ceiling, answer_scale = (70, 1.40) if slot.startswith('R4') else (70, 1.15)
+            answer_ceiling, answer_scale = (80, 1.40) if slot.startswith('R4') else (70, 1.15)
             result=fit(text,(w-indent)*.91,h*.88,font_path,answer_ceiling,scale=answer_scale,avoid_orphan=False)
         else:
             result=fit(text,(w-indent)*.91,h*.88,font_path,70)

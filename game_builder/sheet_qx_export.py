@@ -1,6 +1,7 @@
 """Local-only game-sheet review and QX export. No Network inventory changes."""
 import json,shutil,tempfile,threading,zipfile,re,copy,struct
 from pathlib import Path
+from urllib.parse import urlsplit
 from http import HTTPStatus
 from urllib.parse import quote
 from . import hosted_review as review
@@ -24,6 +25,16 @@ def read_sheet(path):
     if len(rows)>100:raise ValueError('Expected one 24-position Elite game sheet.')
     return rows,fmt
 
+def source_url(value):
+    if not isinstance(value,str) or len(value)>2000 or any(c.isspace() or ord(c)<32 for c in value):
+        raise ValueError('Invalid source URL')
+    try:
+        u=urlsplit(value)
+        if u.scheme not in ('http','https') or not u.hostname or u.username or u.password:raise ValueError('Invalid source URL')
+    except ValueError:raise ValueError('Use a valid HTTP or HTTPS source URL')
+    return value
+
+
 def clean_rows(rows):
     if not isinstance(rows,list) or len(rows)!=24:raise ValueError('Exactly 24 question positions are required.')
     def text(v,n):
@@ -40,6 +51,10 @@ def clean_rows(rows):
         if not isinstance(answers,list) or len(answers)!=6 or type(idx) is not int:raise ValueError('Invalid answer fields.')
         ans=[text(x,1000) for x in answers]; correct=text(row.get('correct',''),1000) if wager else (ans[idx] if 0<=idx<n else '')
         item={'slot':slot,'round':r,'question_num':q,'category':text(row.get('category',''),500),'question':text(row.get('question',''),3000),'answers':ans,'correct_index':idx,'correct':correct,'notes':text(row.get('notes',''),12000),'roulette_hint':text(row.get('roulette_hint',''),2000),'special':manual,'wager':wager,'mp3_path':''}
+        # Keep the source option separate until the writer; repeated cleaning is idempotent.
+        if row.get('include_source') is True and not manual:
+            item['include_source']=True;item['source_url']=source_url(row.get('source_url',''))
+            text(item['notes']+'\n\nSource: '+item['source_url'],12000)
         if not manual:
             if not item['category'] or not item['question'] or not correct:raise ValueError(f'{slot}: category, question and correct answer required.')
             if not wager and (not 0<=idx<n or any(not a for a in ans[:n]) or len({a.casefold() for a in ans[:n]})!=n):raise ValueError(f'{slot}: fill all {n} choices, with no duplicate answers.')

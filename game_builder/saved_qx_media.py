@@ -1,6 +1,7 @@
 """Saved ordinary question MP3s; preserve master playback settings."""
 import hashlib, math, shutil, struct
 from pathlib import Path
+from . import weekly_media as wm
 
 def stage(draft, folder, asset_lookup, sample_slot=None):
     folder=Path(folder); manifest=draft['manifest']; result=[]; total=0
@@ -37,9 +38,12 @@ def embed(path, selections):
     before=growth.inventory(path,engine); expected=dict(before); done=[]; targets=set()
     for selection in selections:
         slot=selection['slot']
-        if slot in ('R3Q2','R3Q4','R4Q2','R4Q5','R4Q6') or slot not in groups:raise ValueError('Unsupported timer MP3 slot')
-        target=engine.MAIN_AUDIO_STREAMS[slot]
-        matches=[o for o in sounds(groups[slot][-1]) if target in ids(o)]
+        betting=slot in wm.ROULETTE_STREAMS
+        main=slot[:-1] if betting else slot
+        if main in ('R3Q2','R3Q4','R4Q2','R4Q5','R4Q6') or main not in groups:raise ValueError('Unsupported timer MP3 slot')
+        if betting and len(groups[main])!=3:raise ValueError('Unexpected Roulette slide sequence')
+        target=wm.ROULETTE_STREAMS[slot] if betting else engine.MAIN_AUDIO_STREAMS[main]
+        matches=[o for o in sounds(groups[main][1 if betting else -1]) if target in ids(o)]
         if len(matches)!=1:raise ValueError(slot+': master timer stream mapping did not match')
         uses=[(s['_id'],o['_id']) for s in slides for o in sounds(s) if target in ids(o)]
         if len(uses)!=1 or target in targets:raise ValueError(slot+': shared timer stream; manual replacement required')

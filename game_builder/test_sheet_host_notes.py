@@ -30,7 +30,8 @@ class NotesTests(unittest.TestCase):
     def test_one_request(self):
         result=m.research(self.p,self.factory)
         self.assertEqual(result['status'],'researched')
-        self.assertIn('https://example.org/article',result['notes'])
+        self.assertIn('https://example.org/article',result['sources'])
+        self.assertNotIn('https://example.org/article',result['notes'])
         self.assertEqual(len(self.calls),1)
         args=self.calls[0]
         self.assertEqual(args['max_tool_calls'],1)
@@ -49,7 +50,12 @@ class NotesTests(unittest.TestCase):
                 self.assertEqual(m.parse_response(r)['status'],'unverified')
     def test_url_dedup(self):
         r=response();r.output[-1].content[0].annotations*=3
-        self.assertEqual(m.parse_response(r)['notes'].count('https://example.org/article'),1)
+        self.assertEqual(m.parse_response(r)['sources'].count('https://example.org/article'),1)
+    def test_citation_tracking_removed_and_notes_clean(self):
+        r=response('VERIFIED\nFact. ([Source](https://example.org/article?utm_source=openai))',url='https://example.org/article?id=1&utm_source=openai#ref')
+        result=m.parse_response(r)
+        self.assertEqual(result['notes'],'Fact.')
+        self.assertEqual(result['sources'],['https://example.org/article?id=1#ref'])
     def test_hourly_guard(self):
         m.ATTEMPTS[:]=[m.time.monotonic()]*m.MAX_REQUESTS_PER_HOUR
         with self.assertRaises(m.ResearchUnavailable):m.research(self.p,self.factory)
@@ -74,7 +80,8 @@ class NotesTests(unittest.TestCase):
         result=m.parse_response(r)
         self.assertEqual(result['songs'],[song])
         self.assertNotIn('Mercury Blues',result['notes'])
-        self.assertIn('https://example.org/article',result['notes'])
+        self.assertIn('https://example.org/article',result['sources'])
+        self.assertNotIn('https://example.org/article',result['notes'])
     def test_bad_songs_preserve_notes(self):
         for bad in ['not JSON','null','{}','[null,{}, {"title":"x"}]']:
             result=m.parse_response(response('VERIFIED\nA factual host paragraph.\nSONG_SUGGESTIONS_JSON\n'+bad))

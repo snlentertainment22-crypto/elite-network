@@ -13,8 +13,14 @@ def fit(slide,p,size):
     cx=rect(correct)[0]+rect(correct)[2]/2
     other=[rect(a) for a in answers if (rect(a)[0]+rect(a)[2]/2<800)!=(cx<800)]
     if len(other)!=len(answers)//2:raise ValueError('Unexpected answer columns')
-    x=max(0,min(a[0] for a in other))+15;y=min(a[1] for a in other)+15
-    right=min(1600,max(a[0]+a[2] for a in other))-15;bottom=min(900,max(a[1]+a[3] for a in other))-15
+    # 1600 x 900 master. Keep the entire opposite half available beneath the
+    # question and allow the image to use the space under the last answer.
+    # Mirror the bounds, preserve the question and correct-answer columns.
+    question=rect(p.resolve(slide['Slide+m_question']))
+    x,right=(815,1585) if cx<800 else (15,785)
+    y=max(question[1]+question[3]+10,min(a[1] for a in other)-5)
+    bottom=885
+    if bottom<=y:raise ValueError('No safe reference picture area')
     w,h=right-x,bottom-y; iw,ih=size;scale=min(w/iw,h/ih);nw,nh=max(1,round(iw*scale)),max(1,round(ih*scale))
     return x+(w-nw)//2,y+(h-nh)//2,nw,nh
 

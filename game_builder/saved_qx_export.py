@@ -76,6 +76,11 @@ def export_master(src, dst, rows):
             changes.append((start,end,b'\x06'+struct.pack('<i',nid)+engine.payload(value),label));p.ob[nid]=value;obj[key]=value
         else:raise ValueError(label+': unsupported string record '+str(typ))
     def item(slide):return p.resolve(slide['Slide+m_question'])
+    def notes(row):
+        value=row['notes']
+        if row.get('include_source') is True:
+            value=(value+'\r\n\r\n' if value else '')+'Source: '+row['source_url']
+        return value
     for row in rows:
         slot=row['slot'];g=groups[slot];wager=slot=='R4Q6'
         require(not row['special'],slot+': unexpected placeholder row')
@@ -88,11 +93,12 @@ def export_master(src, dst, rows):
             old=p.resolve(g[2]['_comment'])
             new,n=re.subn(r'ANSWER:\s*[^\r\n]*\s*',lambda m:'ANSWER:   '+row['correct']+' \r\n\r\n',old,count=1)
             require(n==1,slot+': missing master host answer')
+            if row.get('include_source') is True:new=new.rstrip()+'\r\n\r\nSource: '+row['source_url']
             change(g[2],'_comment',new,slot+' host answer')
             change(item(g[-1]),'TextItem+m_text',row['question']+'\r\n\r\nAnswer: '+row['correct'],slot+' reveal')
             continue
         s=g[-1];change(item(s),'TextItem+m_text',row['question'],slot+' question')
-        host=engine._host_only(p.resolve(s['_comment']));weekly=row['notes']
+        host=engine._host_only(p.resolve(s['_comment']));weekly=notes(row)
         note=weekly if weekly.startswith(host) else host+(('\r\n\r\n'+weekly) if weekly else '')
         change(s,'_comment',note,slot+' notes')
         if slot in ('R1Q6','R2Q6','R3Q6'):change(item(g[1]),'TextItem+m_text',row['roulette_hint'],slot+' hint')

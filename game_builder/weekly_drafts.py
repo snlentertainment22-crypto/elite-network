@@ -4,10 +4,11 @@ from pathlib import Path
 from http import HTTPStatus as S
 from . import remote_builder as remote
 from . import sheet_qx_export as sheet
+from . import weekly_media as wm
 
 MIB=1024**2
 MAX_META=2*MIB
-MAX_TOTAL=256*MIB
+MAX_TOTAL=384*MIB
 ID=re.compile(r'[a-f0-9]{32}\Z')
 REV=re.compile(r'[a-f0-9]{32}\Z')
 LOCKS=[threading.Lock() for _ in range(64)]
@@ -44,6 +45,8 @@ def validate(data,body_bytes):
     if not isinstance(rows,list) or len(rows)!=24 or [r.get('slot') if isinstance(r,dict) else None for r in rows]!=sheet.SLOTS:raise ValueError('Invalid draft positions')
     for r in rows:
         if not all(string(r.get(k),n) for k,n in [('category',500),('question',3000),('notes',12000),('roulette_hint',2000),('correct',1000)]):raise ValueError('Invalid draft text')
+        if 'include_source' in r and type(r['include_source']) is not bool:raise ValueError('Invalid source option')
+        if 'source_url' in r and not string(r['source_url'],2000):raise ValueError('Invalid source text')
         if not isinstance(r.get('answers'),list) or len(r['answers'])!=6 or not all(string(x,1000) for x in r['answers']) or type(r.get('correct_index')) is not int or not -1<=r['correct_index']<=5 or type(r.get('special')) is not bool:raise ValueError('Invalid draft answers')
     if not string(data['name'],150) or type(data['index']) is not int or not 0<=data['index']<24 or type(data['autofit']) is not bool:raise ValueError('Invalid draft settings')
     for k,allowed in [('completed',set(sheet.SLOTS)),('skipped',MEDIA_SLOTS)]:
@@ -55,18 +58,18 @@ def validate(data,body_bytes):
         for v in a.values():
             if not isinstance(v,list) or len(v)>3 or any(not isinstance(x,dict) or any(not string(t,8000) for t in x.values()) for x in v):raise ValueError('Invalid research ideas')
     media=data['media'];seen=set();music=0;total=0
-    if not isinstance(media,list) or len(media)>38:raise ValueError('Invalid media inventory')
+    if not isinstance(media,list) or len(media)>41:raise ValueError('Invalid media inventory')
     for a in media:
         if not isinstance(a,dict) or set(a)!={'slot','kind','size','name','type','info'}:raise ValueError('Invalid media record')
         slot,kind,size=a['slot'],a['kind'],a['size']
-        if not isinstance(slot,str) or slot not in MEDIA_SLOTS or kind not in ('picture','music') or (slot,kind) in seen or type(size) is not int or not 0<size<=(32*MIB if kind=='music' else 10*MIB):raise ValueError('Invalid draft media size or position')
+        if not isinstance(slot,str) or slot not in MEDIA_SLOTS or kind not in ('picture','music','roulette') or (kind=='roulette' and slot not in wm.ROULETTE_SLOTS) or (slot,kind) in seen or type(size) is not int or not 0<size<=(32*MIB if kind in ('music','roulette') else 10*MIB):raise ValueError('Invalid draft media size or position')
         if not string(a['name'],500) or not isinstance(a['info'],dict) or any(not string(v,8000) for v in a['info'].values()):raise ValueError('Invalid media metadata')
-        if kind=='music':
+        if kind in ('music','roulette'):
             if a['type'] not in ('','audio/mpeg','audio/mp3','application/octet-stream') or size<4096:raise ValueError('Invalid draft MP3')
             music+=size
         elif a['type'] not in ('image/png','image/jpeg','image/webp'):raise ValueError('Invalid draft image')
         seen.add((slot,kind));total+=size
-    if music>64*MIB or total!=body_bytes:raise ValueError('Invalid draft media length')
+    if music>wm.MAX_MUSIC or total!=body_bytes:raise ValueError('Invalid draft media length')
 
 
 def read_header(p):

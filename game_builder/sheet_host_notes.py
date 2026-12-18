@@ -5,7 +5,7 @@ import re
 import threading
 import time
 from datetime import date
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit, unquote_plus
 from types import SimpleNamespace
 import ipaddress
 
@@ -66,6 +66,16 @@ def parse_songs(raw):
     return result
 
 
+def clean_citation_url(url):
+    u=urlsplit(url)
+    # Do not rewrite legitimate query strings or signed URL values.
+    query='&'.join(p for p in u.query.split('&') if not (
+        p.partition('=')[0].casefold()=='utm_source' and
+        unquote_plus(p.partition('=')[2]).casefold() in ('openai','chatgpt','openai.com','chatgpt.com')
+    ))
+    return urlunsplit((u.scheme,u.netloc,u.path,query,u.fragment))
+
+
 def parse_response(response, songs_only=False):
     # Trust only actual URL citation annotations, never model-invented URL lists.
     output = getattr(response,'output',[]) or []
@@ -96,15 +106,17 @@ def parse_response(response, songs_only=False):
                     if u.scheme not in ('https','http') or not u.hostname or u.username or u.password or not u.path.strip('/'):
                         continue
                 except ValueError:continue
+                url=clean_citation_url(url)
                 if url not in urls:urls.append(url)
     if not urls:
         return {'status':'unverified','notes':'','reason':'No direct cited source returned.'}
-    # Keep the host paragraph and a short list of real citations. Do not silently truncate.
-    body=body.strip()
-    notes=body+'\n\nSources:\n'+'\n'.join(urls[:3])
-    if len(notes)>12000 or '\x00' in notes:
+    # Plain host prose; citation URLs remain separately available to staff.
+    notes=re.sub(r'\(\[[^\]\n]+\]\(https?://[^\s)]+\)\)', '', body).strip()
+    notes=re.sub(r'\[([^\]\n]+)\]\(https?://[^\s)]+\)', r'\1', notes)
+    notes=re.sub(r'[ \t]+([.,;:])', r'\1', notes).strip()
+    if not notes or len(notes)>12000 or '\x00' in notes:
         return {'status':'unverified','notes':'','reason':'Research output exceeded safe note limits.'}
-    return {'status':'researched','notes':notes,'songs':songs,'reason':'AI-researched; human review required.'}
+    return {'status':'researched','notes':notes,'sources':urls[:3],'songs':songs,'reason':'Research complete; human review required.'}
 
 
 def public_https(value):
@@ -176,7 +188,7 @@ def parse_combined(data, pictures_only=False):
         result=parse_response(text)
     # Missing or malformed image metadata must not erase verified notes or songs.
     try:
-        sources=result.get('notes','').partition('\n\nSources:\n')[2].splitlines()
+        sources=result.get('sources',[])
         result['pictures']=parse_pictures(data,sources) if result['status']!='unverified' else []
     except (ValueError,TypeError,AttributeError):
         result['pictures']=[]
@@ -210,8 +222,8 @@ def research(payload, client_factory=None):
             'then a readable encyclopedia-style paragraph of approximately 60–120 words. '
             'Explain the exact fact and add relevant, interesting sourced background (dates, context or significance) '
             'that a trivia host can read after revealing the answer. Paraphrase, do not copy source text. '
-            'Use inline web citations for all factual claims. Cite 1–3 direct pages, not homepages or search pages. '
-            'Never invent citations. No separate URL list or markdown headings. '
+            'Use web citation annotations for factual claims. Cite 1–3 direct pages, not homepages or search pages. '
+            'Never invent citations. Write plain host prose, no markdown links, provider names, tracking URLs, separate URL list or markdown headings. '
             'Current date: '+date.today().isoformat()+'\nQuestion data: '+json.dumps(fields,ensure_ascii=False)
         )
         song_prompt=(
@@ -232,9 +244,9 @@ def research(payload, client_factory=None):
         else:
             # Retain the existing verified-note format, adding a strictly separate optional section.
             prompt=prompt.replace('Current date:',
-                'Only when returning VERIFIED notes, after the paragraph and inline citations, append a new line containing exactly SONG_SUGGESTIONS_JSON, then the JSON array. '
+                'Only when returning VERIFIED notes, after the paragraph, append a new line containing exactly SONG_SUGGESTIONS_JSON, then the JSON array. '
                 +song_prompt+' Current date:',1)
-        picture_prompt=(' Find relevant reference images illustrating the exact answer or its context for display only after answering. '
+        picture_prompt=(' Find reference images of the exact correct answer in the context of the question and category, for display only after answering. Avoid generic stock photos, lookalikes, and distractors. '
             'Prefer direct cited pages used for host notes and clearly identified reusable or public-domain images where available. '
             'Do not invent image URLs or claim that usage rights are verified. Return image search results through the web tool.')
         if pictures_only:

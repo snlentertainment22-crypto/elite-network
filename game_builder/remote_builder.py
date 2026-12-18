@@ -8,6 +8,7 @@ from http import HTTPStatus as S
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import parse_qs, quote
 from . import builder_scope as scope, question_bank as bank, staff_accounts
+from . import weekly_media as wm
 
 BASE='/api/admin/game-builder'
 PAGES=('/game-builder','/admin/game-builder')
@@ -302,14 +303,14 @@ def weekly_picture(h):
 def stage_weekly_mp3(h, entries, remaining, folder, read_exact):
     """Stream private weekly uploads to the temporary export directory."""
     from . import saved_qx_pictures as pic
-    if not isinstance(entries,list) or len(entries)>len(pic.SLOTS):raise ValueError('Invalid timer music list')
+    if not isinstance(entries,list) or len(entries)>len(pic.SLOTS)+len(wm.ROULETTE_STREAMS):raise ValueError('Invalid timer music list')
     seen=set();total=0
     for entry in entries:
         if not isinstance(entry,dict) or set(entry)!={'slot','size'}:raise ValueError('Invalid timer music metadata')
         slot=entry['slot'];size=entry['size']
-        if not isinstance(slot,str) or slot not in pic.SLOTS or slot in seen or type(size) is not int or not 4096<=size<=32*1024**2:raise ValueError('Invalid timer music slot or size')
+        if not isinstance(slot,str) or slot not in (set(pic.SLOTS)|set(wm.ROULETTE_STREAMS)) or slot in seen or type(size) is not int or not 4096<=size<=wm.MAX_FILE:raise ValueError('Invalid timer music slot or size')
         seen.add(slot);total+=size
-    if total!=remaining or total>64*1024**2:raise ValueError('Timer music upload length mismatch or exceeds 64 MiB')
+    if total!=remaining or total>wm.MAX_MUSIC:raise ValueError('Timer music upload length mismatch or exceeds 192 MiB')
     selections=[]
     for entry in entries:
         slot=entry['slot'];target=Path(folder)/(slot+'.mp3')
@@ -324,9 +325,9 @@ def stage_weekly_mp3(h, entries, remaining, folder, read_exact):
 def export(h,root):
     from . import sheet_qx_export as e, sheet_qx_font as f
     if h.headers.get('Content-Type')!='application/octet-stream' or h.headers.get('X-Elite-Sheet-QX')!='1':return fail(h,'Invalid export request')
-    n=body_length(h,94*1024**2)
+    n=body_length(h,wm.MAX_MUSIC+wm.MAX_EXPORT_META)
     meta=int(h.headers.get('X-Elite-Row-Bytes','0'))
-    if h.headers.get('X-Elite-Use-Master')!='1' or not 0<meta<=min(n,30*1024**2) or n-meta>64*1024**2:return fail(h,'Use the approved server master',S.BAD_REQUEST)
+    if h.headers.get('X-Elite-Use-Master')!='1' or not 0<meta<=min(n,wm.MAX_EXPORT_META) or n-meta>wm.MAX_MUSIC:return fail(h,'Use the approved server master',S.BAD_REQUEST)
     p=master_path(root)
     if p.is_symlink() or not p.is_file():return fail(h,'Install the shared master in Builder resources first',S.CONFLICT)
     if not HEAVY.acquire(False):return fail(h,'Another QX operation is running',S.CONFLICT)
@@ -334,7 +335,7 @@ def export(h,root):
         from .weekly_randomize import shuffle_rows
         data=json.loads(e.read_exact(h,meta).decode('utf-8'));rows=shuffle_rows(e.clean_rows(data['rows']));font=f.find_font() if data.get('autofit') is True else None
         if data.get('autofit') is True and not font:raise ValueError('Exact Days One font not installed')
-        if shutil.disk_usage(tempfile.gettempdir()).free<p.stat().st_size*5+RESERVE:raise ValueError('Insufficient temporary storage')
+        if shutil.disk_usage(tempfile.gettempdir()).free<p.stat().st_size*5+4*(n-meta)+2*meta+RESERVE:raise ValueError('Insufficient temporary storage')
         with tempfile.TemporaryDirectory(prefix='elite-online-qx-') as d:
             from . import saved_qx_pictures as pic
             pictures=pic.stage_sheet(data.get('pictures',{}),Path(d))
