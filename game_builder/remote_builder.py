@@ -163,7 +163,7 @@ def memory_guard():
 
 def run_worker(mode,source,output,settings='',font=''):
     memory_guard()
-    result=subprocess.run([sys.executable,'-m','game_builder.builder_qx_worker',mode,str(source),str(output),str(settings),str(font)],cwd=PROJECT,capture_output=True,text=True,timeout=240,env={**os.environ,'PYTHONUTF8':'1'})
+    result=subprocess.run([sys.executable,'-m','game_builder.builder_qx_worker',mode,str(source),str(output),str(settings),str(font)],cwd=PROJECT,capture_output=True,text=True,timeout=480,env={**os.environ,'PYTHONUTF8':'1'})
     if result.returncode:
         print('Builder QX worker failed:',result.returncode,result.stderr[-800:]);raise ValueError('QX processing stopped. Verify the approved master and server capacity.')
     return result.stdout

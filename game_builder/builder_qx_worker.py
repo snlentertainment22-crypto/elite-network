@@ -4,7 +4,7 @@ from pathlib import Path
 
 def main():
     resource.setrlimit(resource.RLIMIT_AS,(1152*1024**2,1152*1024**2))
-    resource.setrlimit(resource.RLIMIT_CPU,(180,190))
+    resource.setrlimit(resource.RLIMIT_CPU,(360,390))
     resource.setrlimit(resource.RLIMIT_FSIZE,(600*1024**2,600*1024**2))
     from . import sheet_qx_export as e, sheet_qx_template as t, sheet_qx_font as f
     mode, source, output, settings_path, font = sys.argv[1:]
