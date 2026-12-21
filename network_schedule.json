@@ -27,7 +27,7 @@
       "end": "18:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-6pm"
+      "game_key": "regular-blitz-20261006-8pm"
     },
     {
       "id": "blitz_1900",
@@ -49,7 +49,7 @@
       "end": "22:28",
       "kind": "after_dark",
       "title": "ELITE BLITZ: AFTER DARK",
-      "game_key": "after-dark-20261006-10pm"
+      "game_key": "after-dark-20261006-9pm"
     },
     {
       "id": "sports_1200_tue_20261019extended",
@@ -60,7 +60,7 @@
       "end": "12:28",
       "kind": "sports_blitz",
       "title": "ELITE BLITZ: SPORTS",
-      "game_key": "sports-blitz-20261006-3pm"
+      "game_key": "sports-blitz-20261006-2pm"
     },
     {
       "id": "blitz_1800_tue_20261019extended",
@@ -71,7 +71,7 @@
       "end": "18:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-7pm"
+      "game_key": "regular-blitz-20261006-6pm"
     },
     {
       "id": "blitz_1900_tue_20261019extended",
@@ -82,7 +82,7 @@
       "end": "19:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-8pm"
+      "game_key": "regular-blitz-20261006-7pm"
     },
     {
       "id": "after_dark_2200_tue_20261019extended",
@@ -93,7 +93,7 @@
       "end": "22:28",
       "kind": "after_dark",
       "title": "ELITE BLITZ: AFTER DARK",
-      "game_key": "after-dark-20261006-11pm"
+      "game_key": "after-dark-20261006-9pm"
     },
     {
       "id": "sports_1200_wed_20261019extended",
@@ -104,7 +104,7 @@
       "end": "12:28",
       "kind": "sports_blitz",
       "title": "ELITE BLITZ: SPORTS",
-      "game_key": "sports-blitz-20261006-4pm"
+      "game_key": "sports-blitz-20261006-3pm"
     },
     {
       "id": "blitz_1800_wed_20261019extended",
@@ -126,7 +126,7 @@
       "end": "19:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-6pm"
+      "game_key": "regular-blitz-test-20261004-6pm"
     },
     {
       "id": "after_dark_2200_wed_20261019extended",
@@ -137,7 +137,7 @@
       "end": "22:28",
       "kind": "after_dark",
       "title": "ELITE BLITZ: AFTER DARK",
-      "game_key": "after-dark-20261006-9pm"
+      "game_key": "after-dark-20261006-10pm"
     },
     {
       "id": "sports_1200_thu_20261019extended",
@@ -148,7 +148,7 @@
       "end": "12:28",
       "kind": "sports_blitz",
       "title": "ELITE BLITZ: SPORTS",
-      "game_key": "sports-blitz-20261006-2pm"
+      "game_key": "sports-blitz-20261006-4pm"
     },
     {
       "id": "blitz_1800_thu_20261019extended",
@@ -159,7 +159,7 @@
       "end": "18:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-6pm"
+      "game_key": "regular-blitz-test-20261004-7pm"
     },
     {
       "id": "blitz_1900_thu_20261019extended",
@@ -170,7 +170,7 @@
       "end": "19:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-7pm"
+      "game_key": "regular-blitz-test-20261004-8pm"
     },
     {
       "id": "after_dark_2200_thu_20261019extended",
@@ -181,7 +181,7 @@
       "end": "22:28",
       "kind": "after_dark",
       "title": "ELITE BLITZ: AFTER DARK",
-      "game_key": "after-dark-20261006-10pm"
+      "game_key": "after-dark-20261006-11pm"
     },
     {
       "id": "sports_1200_fri_20261016burnin",
@@ -192,7 +192,7 @@
       "end": "12:28",
       "kind": "sports_blitz",
       "title": "ELITE BLITZ: SPORTS",
-      "game_key": "sports-blitz-20261006-2pm"
+      "game_key": "sports-blitz-test-20261004-01"
     },
     {
       "id": "blitz_1800_fri_20261016burnin",
@@ -214,7 +214,7 @@
       "end": "19:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-7pm"
+      "game_key": "regular-blitz-20261006-8pm"
     },
     {
       "id": "after_dark_2200_fri_20261016burnin",
@@ -225,7 +225,7 @@
       "end": "22:28",
       "kind": "after_dark",
       "title": "ELITE BLITZ: AFTER DARK",
-      "game_key": "after-dark-20261006-9pm"
+      "game_key": "after-dark-test-20261004-9pm"
     },
     {
       "id": "sports_1200_sat_20261016burnin",
@@ -236,7 +236,7 @@
       "end": "12:28",
       "kind": "sports_blitz",
       "title": "ELITE BLITZ: SPORTS",
-      "game_key": "sports-blitz-20261006-3pm"
+      "game_key": "sports-blitz-test-20261004-02"
     },
     {
       "id": "blitz_1800_sat_20261016burnin",
@@ -247,7 +247,7 @@
       "end": "18:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-8pm"
+      "game_key": "regular-blitz-20261006-7pm"
     },
     {
       "id": "blitz_1900_sat_20261016burnin",
@@ -258,7 +258,7 @@
       "end": "19:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-6pm"
+      "game_key": "regular-blitz-test-20261004-7pm"
     },
     {
       "id": "after_dark_2200_sat_20261016burnin",
@@ -269,7 +269,7 @@
       "end": "22:28",
       "kind": "after_dark",
       "title": "ELITE BLITZ: AFTER DARK",
-      "game_key": "after-dark-20261006-10pm"
+      "game_key": "after-dark-test-20261004-10pm"
     },
     {
       "id": "sports_1200_sun_20261016burnin",
@@ -280,7 +280,7 @@
       "end": "12:28",
       "kind": "sports_blitz",
       "title": "ELITE BLITZ: SPORTS",
-      "game_key": "sports-blitz-20261006-4pm"
+      "game_key": "sports-blitz-test-20261004-03"
     },
     {
       "id": "blitz_1800_sun_20261016burnin",
@@ -291,7 +291,7 @@
       "end": "18:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-7pm"
+      "game_key": "regular-blitz-test-20261004-6pm"
     },
     {
       "id": "blitz_1900_sun_20261016burnin",
@@ -302,7 +302,7 @@
       "end": "19:28",
       "kind": "elite_blitz",
       "title": "ELITE BLITZ",
-      "game_key": "regular-blitz-20261006-8pm"
+      "game_key": "regular-blitz-test-20261004-8pm"
     },
     {
       "id": "after_dark_2200_sun_20261016burnin",
@@ -313,7 +313,7 @@
       "end": "22:28",
       "kind": "after_dark",
       "title": "ELITE BLITZ: AFTER DARK",
-      "game_key": "after-dark-20261006-11pm"
+      "game_key": "after-dark-test-20261004-11pm"
     }
   ],
   "did_you_know": [
