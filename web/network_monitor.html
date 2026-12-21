@@ -30,6 +30,7 @@ button:disabled{opacity:.45;cursor:not-allowed!important}
   <section class="panel"><div class="label">Next Mini-Game</div><div class="value" id="nextMini">—</div><div class="detail" id="nextMiniDetail">—</div></section>
   <section class="panel"><div class="label">Mini-game</div><div class="value" id="mini">—</div><div class="detail" id="miniDetail">—</div></section>
   <section class="panel"><div class="label">Game activity</div><div class="value" id="game">—</div><div class="detail" id="gameDetail">—</div></section>
+  <section class="panel"><div class="label">Blitz teams — entire Network</div><div class="value" id="sharedTeams">—</div><div class="detail" id="sharedTeamsDetail">Venue attribution not available; includes test registrations.</div></section>
 </div>
 
 <!-- ELITE_REGISTERED_DEVICES_PANEL -->
@@ -49,9 +50,11 @@ button:disabled{opacity:.45;cursor:not-allowed!important}
  </button>
 
  <div id="deviceStatus" class="detail" role="status"
- aria-live="polite">Enter your private admin token to view devices.</div>
+ aria-live="polite">Admin sign-in required to view devices.</div>
 
  <div id="deviceActionStatus" class="detail" role="status" aria-live="polite"></div>
+ <div id="venueConnectivity" class="grid" style="margin-top:12px"></div>
+ <div class="detail">Connectivity is not proof of participation. Shared team registrations cannot yet be attributed to venues.</div>
  <div id="deviceList" class="grid" style="margin-top:12px"></div>
  <details style="margin-top:12px"><summary>Registered venues</summary><div id="venueList" class="grid" style="margin-top:8px"></div></details>
  <datalist id="venueOptions"></datalist>
@@ -101,7 +104,7 @@ button:disabled{opacity:.45;cursor:not-allowed!important}
 <!-- ELITE_GLOBAL_MINI_OVERRIDE_20261120: authenticated ALL-server mini-game control. -->
 <section class="panel" id="demoPanel">
  <h2>Mini-game override <small>Entire Network — testing mode</small></h2>
- <div class="detail" style="margin-bottom:12px">Launches on <strong>ALL TVs and browser sessions</strong> connected to this server. Requires your private admin token. Blitz always takes priority; upcoming Blitz safety windows are 8 minutes (most minis) or 15 minutes (Skee-Ball). Venue targeting is reserved for a future release.</div>
+ <div class="detail" style="margin-bottom:12px">Launches on <strong>ALL TVs and browser sessions</strong> connected to this server. Requires admin authorization. Blitz always takes priority; upcoming Blitz safety windows are 8 minutes (most minis) or 15 minutes (Skee-Ball). Venue targeting is reserved for a future release.</div>
  <div class="grid" style="align-items:end">
 
   <label><span class="label">Target</span><select id="demoTarget" disabled style="display:block;width:100%;margin-top:5px;padding:10px;background:#111a2a;color:#fff;border:1px solid #536480;border-radius:7px"><option value="all">Entire Network (all screens)</option></select></label>
@@ -109,7 +112,7 @@ button:disabled{opacity:.45;cursor:not-allowed!important}
   <button id="demoCheck" type="button" style="padding:10px;background:#375778;color:white;border:0;border-radius:8px;cursor:pointer">Check availability</button>
   <button id="demoLaunch" type="button" disabled style="padding:10px;background:#1f8e66;color:white;border:0;border-radius:8px;cursor:pointer">Launch on Entire Network</button>
  </div>
- <div id="demoStatus" class="detail" role="status" aria-live="polite">Locked until you enter your private token and check availability.</div>
+ <div id="demoStatus" class="detail" role="status" aria-live="polite">Locked until you authorize and check availability.</div>
 </section>
 <p><small id="updated">Waiting for first update…</small></p>
 <script>
@@ -127,10 +130,11 @@ const adminReady=()=>secureMonitor?adminSession:el('demoSecret').value.trim().le
 function paintAdminSession(){
  el('adminSessionControls').hidden=!secureMonitor;
  if(!secureMonitor)return;
+ el('demoSecret').closest('label').querySelector('.label').textContent='Admin passphrase or token (not saved)';
  el('demoSecret').closest('label').hidden=adminSession;
  el('adminLogin').hidden=adminSession;
  el('adminLogout').hidden=!adminSession;
- el('adminSessionStatus').textContent=adminSession?'Signed in — session expires after 8 hours.':'Sign in with your private admin token.';
+ el('adminSessionStatus').textContent=adminSession?'Signed in — session expires after 8 hours.':'Sign in with your private passphrase or token.';
 }
 async function loadAdminSession(){
  if(!secureMonitor)return;
@@ -149,11 +153,12 @@ async function refresh(){
   const timeout=setTimeout(()=>controller.abort(),7000);
   try{
     if(secureMonitor && !adminReady()){
-      set('connection','ADMIN TOKEN REQUIRED');el('connection').className='pill';
-      set('updated','Enter the private admin token to view Network status.');monitorPollDelay=10000;return;
+      set('sharedTeams','—');set('sharedTeamsDetail','Sign in to view counts.');
+      set('connection','ADMIN SIGN-IN REQUIRED');el('connection').className='pill';
+      set('updated','Sign in to view Network status.');monitorPollDelay=10000;return;
     }
     const r=await fetch(secureMonitor?'/api/admin/monitor-state':'/api/state',{cache:'no-store',signal:controller.signal,headers:{}});
-    if(secureMonitor && r.status===403){expiredAdminSession();set('connection','UNAUTHORIZED');el('connection').className='pill bad';set('updated','Check private admin token.');monitorPollDelay=10000;return;}
+    if(secureMonitor && r.status===403){set('sharedTeams','—');set('sharedTeamsDetail','Sign in to view counts.');expiredAdminSession();set('connection','UNAUTHORIZED');el('connection').className='pill bad';set('updated','Check your admin sign-in.');monitorPollDelay=10000;return;}
     if(!r.ok)throw Error('HTTP '+r.status);
     const json=await r.json();
     if(json.ok!==true||!json.state)throw Error('Unexpected API response');
@@ -172,6 +177,9 @@ async function refresh(){
     set('mini',m.active?(m.title||m.game_type||'Active'):'Idle');
     set('miniDetail',m.active?'Phase: '+str(m.phase):'No mini-game running');
     set('game',n.game_active?'ACTIVE':'No game active');
+    const participation=s.blitz_participation;
+    set('sharedTeams',participation?.active&&Number.isInteger(participation.registered)?participation.registered:'—');
+    set('sharedTeamsDetail',participation?.active?`${participation.active_teams} active · Network-wide, including test registrations`:'No confirmed active Blitz count. Venue attribution not available.');
     const events=Array.isArray(n.event_log)?n.event_log:[];
     const loaded=[...events].reverse().find(x=>/LOAD GAME\s*->/i.test(x));
     set('gameDetail',loaded?'Most recent: '+loaded:'Recent loaded game: not in current event log');
@@ -181,7 +189,7 @@ async function refresh(){
     const rows=Array.isArray(n.today_guide)?n.today_guide:[];
     if(!rows.length){g.textContent='No shows listed for today.';}else for(const item of rows){const div=document.createElement('div');div.style.padding='5px 0';div.textContent=clock(item.start_iso)+' — '+str(item.title)+(item.game_key?' · '+item.game_key:'');g.append(div);}
     set('updated','Last successful poll: '+new Date().toLocaleTimeString()+' · '+Math.round(monitorPollDelay/1000)+'-second interval');
-  }catch(err){failed++;el('connection').className='pill bad';set('connection','SERVER UNREACHABLE');set('updated','Last poll failed: '+str(err.message)+' · Retry in 10 seconds');monitorPollDelay=10000;}
+  }catch(err){set('sharedTeams','—');set('sharedTeamsDetail','Current count unavailable.');failed++;el('connection').className='pill bad';set('connection','SERVER UNREACHABLE');set('updated','Last poll failed: '+str(err.message)+' · Retry in 10 seconds');monitorPollDelay=10000;}
   finally{clearTimeout(timeout);}
 }
 async function monitorLoop(){await refresh();setTimeout(monitorLoop,monitorPollDelay);}
@@ -200,7 +208,7 @@ el('demoGame').addEventListener('change',()=>{
 });
 el('demoCheck').addEventListener('click',async()=>{
  demoAllowed=false;el('demoLaunch').disabled=true;
- if(!adminReady()){demoStatus('Sign in with the private admin token.');return;}
+ if(!adminReady()){demoStatus('Sign in with your admin credential.');return;}
  try{
   const game=el('demoGame').value;
   const r=await fetch('/api/admin/mini-override/status?game_type='+encodeURIComponent(game),{cache:'no-store',headers:demoHeaders()});
@@ -233,6 +241,8 @@ let deviceRefreshing=false;
 let deviceApproving=false;
 
 function clearDeviceAccess(){
+ el('venueConnectivity').replaceChildren();
+ openDeviceDetails.clear();
  deviceEpoch++;
  deviceReady=false;
  deviceRefreshing=false;
@@ -243,13 +253,30 @@ function clearDeviceAccess(){
  el('venueOptions').replaceChildren();
  el('approvalStatus').textContent='';
  el('deviceActionStatus').textContent='';
- el('deviceStatus').textContent='Enter your private admin token to view devices.';
+ el('deviceStatus').textContent='Admin sign-in required to view devices.';
 }
 
 el('demoSecret').addEventListener('input',clearDeviceAccess);
 
+const openDeviceDetails=new Set();
 function renderRegisteredDevices(devices){
  const list=el('deviceList');
+ const venueGrid=el('venueConnectivity');
+ const groups=new Map();
+ for(const d of devices){
+  if(!d.venue_id)continue;
+  if(!groups.has(d.venue_id))groups.set(d.venue_id,{name:d.venue_name||d.venue_id,online:0,total:0});
+  const v=groups.get(d.venue_id);v.total++;if(d.online&&d.authorized)v.online++;
+ }
+ venueGrid.replaceChildren();
+ for(const [id,v] of groups){
+  const card=document.createElement('div');card.className='deviceCard';
+  const title=document.createElement('strong');title.textContent=v.name;
+  const status=document.createElement('div');status.className=v.online?'ok':'muted';
+  status.textContent=`${v.online} / ${v.total} registered screens online`;
+  const detail=document.createElement('div');detail.className='detail';detail.textContent=id+' · Teams: not attributed';
+  card.append(title,status,detail);venueGrid.append(card);
+ }
  list.replaceChildren();
 
  const online=devices.filter(d=>d.online).length;
@@ -304,7 +331,12 @@ function renderRegisteredDevices(devices){
   alerts.textContent=alertLabels[d.alert_state]||'Alert status unavailable';
   if(d.alert_error)alerts.textContent+=': '+d.alert_error;
   if(d.alert_state==='error')alerts.classList.add('bad');
-  card.append(name,status,venue,location,seen,activity,alerts);
+  const details=document.createElement('details');details.style.marginTop='8px';
+  const summary=document.createElement('summary');summary.textContent='Connection details';
+  details.open=openDeviceDetails.has(d.asset_id);
+  details.addEventListener('toggle',()=>{if(!details.isConnected)return;if(details.open)openDeviceDetails.add(d.asset_id);else openDeviceDetails.delete(d.asset_id);});
+  details.append(summary,seen,activity,alerts);
+  card.append(name,status,venue,location,details);
   if(secureMonitor && d.authorized){
    const actions=document.createElement('div');
    actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px';
@@ -413,7 +445,7 @@ async function refreshDevices(){
 
  if(!adminReady()){
   clearDeviceAccess();
-  el('deviceStatus').textContent='Enter your private admin token first.';
+  el('deviceStatus').textContent='Admin sign-in required first.';
   return;
  }
 
@@ -439,6 +471,7 @@ async function refreshDevices(){
   deviceReady=false;
   el('deviceApprove').disabled=true;
   el('deviceList').replaceChildren();
+  el('venueConnectivity').replaceChildren();
   el('venueList').replaceChildren();
   el('venueOptions').replaceChildren();
   el('deviceStatus').textContent='Device management unavailable: '+e.message;
@@ -505,15 +538,16 @@ el('deviceApproval').addEventListener('submit',async event=>{
  }
 });
 
+el('demoSecret').addEventListener('keydown', e=>{if(secureMonitor && e.key==='Enter'){e.preventDefault();el('adminLogin').click();}});
 el('adminLogin').addEventListener('click',async()=>{
  if(adminBusy)return;
  const token=demoSecret();
- if(token.length<32){el('adminSessionStatus').textContent='Enter your private admin token.';return;}
+ if(token.length<12){el('adminSessionStatus').textContent='Enter your private passphrase or token.';return;}
  adminBusy=true;el('adminLogin').disabled=true;
  try{
   const r=await fetch('/api/admin/session/login',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token}});
   el('demoSecret').value='';
-  if(!r.ok)throw Error(r.status===429?'Try again in a minute.':'Sign-in failed. Check your token.');
+  if(!r.ok)throw Error(r.status===429?'Try again in a minute.':'Sign-in failed. Check your passphrase or token.');
   await loadAdminSession();
   if(!adminSession)throw Error('Session cookie unavailable. Use HTTPS or localhost.');
  }catch(e){el('adminSessionStatus').textContent=e.message;}

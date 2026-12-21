@@ -2120,6 +2120,20 @@ function renderMiniGame(state){
      html=eliteResultTitle('ELITE BRAIN WARP','CURRENT TOP 3',eliteResultBoard(m),'warpShell');
    }else{
      const points=100+Math.floor(seconds*10);
+     // Keep the exact same puzzle/image DOM mounted during timer polls.
+     const overlay=document.getElementById('overlay');
+     const board=brainWarpBoard(q.tiles,q.image);
+     const puzzleKey=JSON.stringify([m.question_index,puzzleNumber,puzzleCount,difficulty,board]);
+     const mounted=overlay.firstElementChild;
+     const timer=mounted?.querySelector('#eliteMiniTvSeconds');
+     const pointsLabel=mounted?.querySelector('#eliteWarpTvPoints');
+     if(mounted?.dataset.eliteWarpPuzzle===puzzleKey&&timer&&pointsLabel){
+       const countdown=String(Math.ceil(seconds));
+       const maxPoints=points.toLocaleString('en-US');
+       if(timer.textContent!==countdown)timer.textContent=countdown;
+       if(pointsLabel.textContent!==maxPoints)pointsLabel.textContent=maxPoints;
+       return;
+     }
      html=`<div class="networkShell miniGameShell warpShell"><div class="miniWrap warpWrap eliteWarpPlay">
 <img class="eliteWarpBrand"
  src="/assets/channel/elite_trivia_logo.png"
@@ -2190,11 +2204,14 @@ function renderMiniGame(state){
        <div class="gibKicker">ELITE BRAIN WARP</div>
        <div class="gibRound">VISUAL PUZZLE ${puzzleNumber} OF ${puzzleCount} - ${esc(difficulty)}</div>
        <div class="gibHud"><div class="gibMetric"><div class="number" id="eliteMiniTvSeconds">${Math.ceil(seconds)}</div><div class="metricLabel">SECONDS LEFT</div></div>
-       <div class="gibMetric points"><div class="number">${points.toLocaleString('en-US')}</div><div class="metricLabel">MAX FIRST-TRY POINTS</div></div></div>
-       ${brainWarpBoard(q.tiles,q.image)}
+       <div class="gibMetric points"><div class="number" id="eliteWarpTvPoints">${points.toLocaleString('en-US')}</div><div class="metricLabel">MAX FIRST-TRY POINTS</div></div></div>
+       ${board}
        <div class="gibInstruction">WHAT PHRASE DO YOU SEE? TYPE IT ON YOUR PHONE!</div>
        <div class="gibBottom">50 SECONDS PER PUZZLE - WRONG GUESSES COST POINTS</div>
      </div></div>`;
+     overlay.innerHTML=html;
+     overlay.firstElementChild.dataset.eliteWarpPuzzle=puzzleKey;
+     return;
    }
    document.getElementById('overlay').innerHTML=html;
    return;
@@ -3042,6 +3059,7 @@ function renderKey(state){
   m.active,
   m.phase,
   m.question_index,
+  m.active&&m.game_type==='brain_warp'?brainWarpBoard(m.question?.tiles,m.question?.image):null,
   miniSecond
  ]);
 }

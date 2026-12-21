@@ -5608,6 +5608,32 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
             return None
         return hashlib.sha256(value.encode()).hexdigest()
 
+    # ELITE_MONITOR_PASSPHRASE_V1 — optional login-only credential.
+    # The existing high-entropy bearer remains required/configured for API access.
+    def _elite_monitor_session_fingerprint(self, token):
+        verifier = os.environ.get("ELITE_MONITOR_PASSPHRASE_VERIFIER", "")
+        material = token + "\0" + verifier if verifier else token
+        return hashlib.sha256(material.encode()).hexdigest()
+
+    def _elite_monitor_login_authorized(self):
+        supplied = self.headers.get("Authorization", "")
+        if not supplied or not self._elite_same_origin():
+            return False
+        if self._elite_remote_authorized():
+            return True
+        if (not self._elite_device_mode() or
+                os.environ.get("ELITE_REMOTE_OVERRIDE_ENABLED") != "1" or
+                len(os.environ.get("ELITE_REMOTE_ADMIN_TOKEN", "")) < 32 or
+                not supplied.startswith("Bearer ")):
+            return False
+        verifier = os.environ.get("ELITE_MONITOR_PASSPHRASE_VERIFIER", "")
+        match = re.fullmatch(r"pbkdf2_sha256\$600000\$([0-9a-f]{32})\$([0-9a-f]{64})", verifier)
+        phrase = supplied[7:]
+        if not match or not re.fullmatch(r"[ -~]{12,128}", phrase) or phrase != phrase.strip():
+            return False
+        actual = hashlib.pbkdf2_hmac("sha256", phrase.encode("ascii"), bytes.fromhex(match[1]), 600000)
+        return secrets.compare_digest(actual, bytes.fromhex(match[2]))
+
     def _elite_admin_session_valid(self):
         token = os.environ.get("ELITE_REMOTE_ADMIN_TOKEN", "")
         if not self._elite_device_mode() or os.environ.get("ELITE_REMOTE_OVERRIDE_ENABLED") != "1" or len(token) < 32:
@@ -5623,7 +5649,7 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
             record = self._admin_sessions.get(key)
             if record is None:
                 return False
-            if record[0] <= time.monotonic() or not secrets.compare_digest(record[1], hashlib.sha256(token.encode()).hexdigest()):
+            if record[0] <= time.monotonic() or not secrets.compare_digest(record[1], self._elite_monitor_session_fingerprint(token)):
                 self._admin_sessions.pop(key, None)
                 return False
             return True
@@ -5658,8 +5684,8 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
             if len(self._admin_login_attempts) >= 20:
                 return self._send_json({"ok": False, "error": "Try again in a minute"}, HTTPStatus.TOO_MANY_REQUESTS)
             self._admin_login_attempts.append(now)
-        # Login requires the original bearer, never an existing cookie.
-        if not self.headers.get("Authorization") or not self._elite_remote_authorized():
+        # Login requires an explicit credential, never an existing cookie.
+        if not self._elite_monitor_login_authorized():
             return self._send_json({"ok": False, "error": "Unauthorized"}, HTTPStatus.FORBIDDEN)
         token = os.environ["ELITE_REMOTE_ADMIN_TOKEN"]
         value = secrets.token_urlsafe(32)
@@ -5670,7 +5696,7 @@ class EliteRequestHandler(BaseHTTPRequestHandler):
             self._admin_sessions.pop(key, None)
             if len(self._admin_sessions) >= 64:
                 self._admin_sessions.pop(min(self._admin_sessions, key=lambda k: self._admin_sessions[k][0]))
-            self._admin_sessions[hashlib.sha256(value.encode()).hexdigest()] = (now + self._admin_session_seconds, hashlib.sha256(token.encode()).hexdigest())
+            self._admin_sessions[hashlib.sha256(value.encode()).hexdigest()] = (now + self._admin_session_seconds, self._elite_monitor_session_fingerprint(token))
         return self._elite_admin_cookie_response(value, self._admin_session_seconds)
 
     def _elite_remote_authorized(self):
@@ -5998,12 +6024,22 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
         if path == "/api/admin/monitor-state":
             if not self._elite_remote_authorized():
                 return self._send_json({"ok": False, "error": "Unauthorized"}, HTTPStatus.FORBIDDEN)
-            network = NETWORK_CONTROL.get_snapshot()
-            allowed = ("network_on_air", "simulated", "timezone", "now_iso", "now_display", "game_active", "show_title", "filler_type", "lead_in_phase", "event_log", "today_guide", "next_event", "standalone_mini_signup", "program")
-            result = {key: network[key] for key in allowed if key in network}
-            mini = network.get("mini_game") or {}
-            result["mini_game"] = {key: mini[key] for key in ("active", "game_type", "title", "phase") if key in mini}
-            return self._send_json({"ok": True, "state": {"network": result}})
+            with NETWORK_CONTROL.lock:
+                network = NETWORK_CONTROL.get_snapshot()
+                allowed = ("network_on_air", "simulated", "timezone", "now_iso", "now_display", "game_active", "show_title", "filler_type", "lead_in_phase", "event_log", "today_guide", "next_event", "standalone_mini_signup", "program")
+                result = {key: network[key] for key in allowed if key in network}
+                mini = network.get("mini_game") or {}
+                result["mini_game"] = {key: mini[key] for key in ("active", "game_type", "title", "phase") if key in mini}
+                # Aggregate only, under the existing controller/engine lock order.
+                # Shared beta registration has no trustworthy venue attribution.
+                active = NETWORK_CONTROL.active_event_instance is not None
+                with ENGINE.lock:
+                    participation = {
+                        "active": active,
+                        "registered": len(ENGINE.teams) if active else None,
+                        "active_teams": sum(bool(t.get("active", True)) for t in ENGINE.teams.values()) if active else None,
+                    }
+            return self._send_json({"ok": True, "state": {"network": result, "blitz_participation": participation}})
 
         # Authenticated, read-only device registry API.
         if path == "/api/admin/devices":
