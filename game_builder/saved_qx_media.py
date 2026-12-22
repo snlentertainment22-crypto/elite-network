@@ -3,6 +3,9 @@ import hashlib, math, shutil, struct
 from pathlib import Path
 from . import weekly_media as wm
 
+# Verified against the approved 56C3 slide graph and unique embedded MP3 streams.
+MASTER_56C3_TIMER_OVERRIDES = {"R4Q3": "9c728948b52", "R4Q4": "ba333509a8b"}
+
 def stage(draft, folder, asset_lookup, sample_slot=None):
     folder=Path(folder); manifest=draft['manifest']; result=[]; total=0
     for index,q in enumerate(manifest['slots']):
@@ -42,7 +45,8 @@ def embed(path, selections):
         main=slot[:-1] if betting else slot
         if main in ('R3Q2','R3Q4','R4Q2','R4Q5','R4Q6') or main not in groups:raise ValueError('Unsupported timer MP3 slot')
         if betting and len(groups[main])!=3:raise ValueError('Unexpected Roulette slide sequence')
-        target=wm.ROULETTE_STREAMS[slot] if betting else engine.MAIN_AUDIO_STREAMS[main]
+        # 56C3 differs from the legacy August timer map at these two ordinary slots.
+        target=wm.ROULETTE_STREAMS[slot] if betting else MASTER_56C3_TIMER_OVERRIDES.get(main, engine.MAIN_AUDIO_STREAMS[main])
         matches=[o for o in sounds(groups[main][1 if betting else -1]) if target in ids(o)]
         if len(matches)!=1:raise ValueError(slot+': master timer stream mapping did not match')
         uses=[(s['_id'],o['_id']) for s in slides for o in sounds(s) if target in ids(o)]
