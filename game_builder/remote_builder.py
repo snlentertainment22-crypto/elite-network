@@ -417,6 +417,9 @@ def dispatch(h,path,query):
                 return fail(h,'Unknown Builder route',S.NOT_FOUND)
             if h.command!='POST':return fail(h,'Unsupported request',S.METHOD_NOT_ALLOWED)
             if path in (BASE+'/resources/master',BASE+'/resources/font'):return install_resource(h,root,path.rsplit('/',1)[1])
+            if path==BASE+'/windows-export':
+                from . import windows_export
+                return windows_export.export(h,sys.modules[__name__])
             if path==BASE+'/hosted-publish':
                 from . import hosted_publish
                 p=json_body(h,4096)
