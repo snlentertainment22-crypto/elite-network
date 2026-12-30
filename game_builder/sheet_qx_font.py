@@ -143,12 +143,22 @@ def apply(path,rows,font_path,categories_only=False):
             # December 14 calibration: median manual increase 20.8%;
             # use 15% and a 62pt ceiling to leave a margin for remaining large text.
             result=fit(text,(w-indent)*.91,h*.88,font_path,62,scale=1.15)
+            # Dec 30 visual calibration: boost short layouts, trim longer ones.
+            if result is not None:
+                if len(result[2]) <= 2:
+                    trial=fit(text,(w-indent)*.91,h*.88,font_path,75,scale=1.25)
+                    if trial is not None and len(trial[2]) <= 2:
+                        result=trial
+                else:
+                    trial=fit(text,(w-indent)*.91,h*.88,font_path,62,scale=1.10)
+                    if trial is not None:
+                        result=trial
         elif role.startswith('answer'):
             # All rounds may reach 70; retain the calibrated six-answer fit scale.
             answer_ceiling, answer_scale = (80, 1.40) if slot.startswith('R4') else (70, 1.15)
             result=fit(text,(w-indent)*.91,h*.88,font_path,answer_ceiling,scale=answer_scale,avoid_orphan=False)
         else:
-            result=fit(text,(w-indent)*.91,h*.88,font_path,70)
+            result=fit(text,(w-indent)*.91,h*.88,font_path,70,scale=1.20 if role=='question' else 1.15)
         if result is None:
             warnings.append(f'{slot} {role}: no safe estimated fit >=30; unchanged');continue
         size,orphan,lines=result

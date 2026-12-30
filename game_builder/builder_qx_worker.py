@@ -35,7 +35,7 @@ def main():
     if mode in ('saved-export','sheet-export-56c3'):
         from . import saved_qx_export as saved
         settings=json.loads(Path(settings_path).read_text(encoding='utf-8'))
-        print(json.dumps(saved.build_saved(source,output,settings['rows'],font,settings.get('selections',[]),settings.get('pictures',{}))))
+        print(json.dumps(saved.build_saved(source,output,settings['rows'],font,settings.get('selections',[]),settings.get('pictures',{}),settings.get('movie'))))
         return
     if mode!='export':raise ValueError('Invalid worker operation')
     settings=json.loads(Path(settings_path).read_text(encoding='utf-8'))

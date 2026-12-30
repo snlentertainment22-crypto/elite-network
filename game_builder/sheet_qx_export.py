@@ -62,7 +62,7 @@ def clean_rows(rows):
     if sorted(x['slot'] for x in out)!=sorted(SLOTS):raise ValueError('Missing or duplicated question positions.')
     return sorted(out,key=lambda x:SLOTS.index(x['slot']))
 
-def verify_export(path,rows):
+def verify_export(path,rows,*,preserve_order=False):
     _,p,slides=typography.parse(path);grouped=typography.groups(p,slides)
     def txt(s):return p.resolve(p.resolve(s['Slide+m_question'])['TextItem+m_text'])
     for row in rows:
@@ -84,6 +84,10 @@ def verify_export(path,rows):
         a={x['m_nAnswer']:p.resolve(x['TextItem+m_text']) for x in [p.resolve(v) for v in p.resolve(s['Slide+m_answers'])] if x['SlideItem+m_width']>0 and x['SlideItem+m_height']>0}
         key=p.resolve(s['m_correctAnswer'])
         if key!=p.resolve(s['Slide+m_correctAnswer']) or not isinstance(key,str) or len(key)!=1 or key not in 'ABCDEF' or a.get(ord(key)-64)!=row['correct'] or sorted(a.values())!=sorted(row['answers'][:6 if row['round']==4 else 4]):raise ValueError(f'{slot}: answer/key verification failed.')
+        if preserve_order:
+            n=6 if row['round']==4 else 4
+            if set(a)!=set(range(1,n+1)) or [a[i] for i in range(1,n+1)]!=row['answers'][:n] or key!=chr(65+row['correct_index']):
+                raise ValueError(f'{slot}: reviewed answer order or correct position changed.')
         if slot in ('R1Q6','R2Q6','R3Q6') and txt(group[1])!=row['roulette_hint']:raise ValueError(f'{slot}: hint verification failed.')
     return len(rows)
 

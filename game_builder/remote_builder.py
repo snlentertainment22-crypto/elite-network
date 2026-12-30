@@ -303,12 +303,14 @@ def weekly_picture(h):
 def stage_weekly_mp3(h, entries, remaining, folder, read_exact):
     """Stream private weekly uploads to the temporary export directory."""
     from . import saved_qx_pictures as pic
-    if not isinstance(entries,list) or len(entries)>len(pic.SLOTS)+len(wm.ROULETTE_STREAMS):raise ValueError('Invalid timer music list')
+    if not isinstance(entries,list) or len(entries)>len(pic.SLOTS)+len(wm.ROULETTE_STREAMS)+len(wm.WAGER_STREAMS)+len(wm.SPECIAL_MUSIC):raise ValueError('Invalid timer music list')
     seen=set();total=0
     for entry in entries:
-        if not isinstance(entry,dict) or set(entry)!={'slot','size'}:raise ValueError('Invalid timer music metadata')
+        if not isinstance(entry,dict) or set(entry) not in ({'slot','size'},{'slot','size','start_ms'}):raise ValueError('Invalid timer music metadata')
+        start_ms=entry.get('start_ms',0)
+        if type(start_ms) is not int or not 0<=start_ms<=3_600_000:raise ValueError('Invalid timer music start')
         slot=entry['slot'];size=entry['size']
-        if not isinstance(slot,str) or slot not in (set(pic.SLOTS)|set(wm.ROULETTE_STREAMS)) or slot in seen or type(size) is not int or not 4096<=size<=wm.MAX_FILE:raise ValueError('Invalid timer music slot or size')
+        if not isinstance(slot,str) or slot not in (set(pic.SLOTS)|set(wm.ROULETTE_STREAMS)|set(wm.WAGER_STREAMS)|set(wm.SPECIAL_MUSIC)) or slot in seen or type(size) is not int or not 4096<=size<=wm.MAX_FILE:raise ValueError('Invalid timer music slot or size')
         seen.add(slot);total+=size
     if total!=remaining or total>wm.MAX_MUSIC:raise ValueError('Timer music upload length mismatch or exceeds 192 MiB')
     selections=[]
@@ -319,28 +321,35 @@ def stage_weekly_mp3(h, entries, remaining, folder, read_exact):
             prefix=stream.read(3)
             if not (prefix==b'ID3' or prefix[:2] in (b'\xff\xfb',b'\xff\xf3',b'\xff\xf2')):raise ValueError(slot+': invalid MP3')
             stream.seek(0);digest=hashlib.file_digest(stream,'sha256').hexdigest()
-        selections.append({'slot':slot,'path':str(target),'sha256':digest})
+        selections.append({'slot':slot,'path':str(target),'sha256':digest,'start_ms':entry.get('start_ms',0)})
     return selections
 
 def export(h,root):
     from . import sheet_qx_export as e, sheet_qx_font as f
     if h.headers.get('Content-Type')!='application/octet-stream' or h.headers.get('X-Elite-Sheet-QX')!='1':return fail(h,'Invalid export request')
-    n=body_length(h,wm.MAX_MUSIC+wm.MAX_EXPORT_META)
+    n=body_length(h,wm.MAX_MUSIC+wm.MAX_MOVIE+wm.MAX_EXPORT_META)
     meta=int(h.headers.get('X-Elite-Row-Bytes','0'))
-    if h.headers.get('X-Elite-Use-Master')!='1' or not 0<meta<=min(n,wm.MAX_EXPORT_META) or n-meta>wm.MAX_MUSIC:return fail(h,'Use the approved server master',S.BAD_REQUEST)
+    if h.headers.get('X-Elite-Use-Master')!='1' or not 0<meta<=min(n,wm.MAX_EXPORT_META) or n-meta>wm.MAX_MUSIC+wm.MAX_MOVIE:return fail(h,'Use the approved server master',S.BAD_REQUEST)
     p=master_path(root)
     if p.is_symlink() or not p.is_file():return fail(h,'Install the shared master in Builder resources first',S.CONFLICT)
     if not HEAVY.acquire(False):return fail(h,'Another QX operation is running',S.CONFLICT)
     try:
-        from .weekly_randomize import shuffle_rows
-        data=json.loads(e.read_exact(h,meta).decode('utf-8'));rows=shuffle_rows(e.clean_rows(data['rows']));font=f.find_font() if data.get('autofit') is True else None
+        # Import shuffles once. Keep the staff-reviewed answer order at export.
+        data=json.loads(e.read_exact(h,meta).decode('utf-8'));rows=e.clean_rows(data['rows']);font=f.find_font() if data.get('autofit') is True else None
         if data.get('autofit') is True and not font:raise ValueError('Exact Days One font not installed')
         if shutil.disk_usage(tempfile.gettempdir()).free<p.stat().st_size*5+4*(n-meta)+2*meta+RESERVE:raise ValueError('Insufficient temporary storage')
         with tempfile.TemporaryDirectory(prefix='elite-online-qx-') as d:
             from . import saved_qx_pictures as pic
             pictures=pic.stage_sheet(data.get('pictures',{}),Path(d))
-            selections=stage_weekly_mp3(h,data.get('music',[]),n-meta,Path(d),e.read_exact)
-            src=Path(d)/'template.qx';dst=Path(d)/'export.qx';settings=Path(d)/'settings.json';shutil.copyfile(p,src);settings.write_text(json.dumps({'rows':rows,'pictures':pictures,'selections':selections}),encoding='utf-8')
+            from . import saved_qx_media as media
+            movie_entry=data.get('movie')
+            if movie_entry is not None and (not isinstance(movie_entry,dict) or set(movie_entry)!={'size'} or type(movie_entry['size']) is not int or not 4096<=movie_entry['size']<=wm.MAX_MOVIE or movie_entry['size']>n-meta):raise ValueError('Invalid R3Q2 movie metadata')
+            movie_size=movie_entry['size'] if movie_entry else 0
+            selections=stage_weekly_mp3(h,data.get('music',[]),n-meta-movie_size,Path(d),e.read_exact)
+            movie=media.stage_movie(h,movie_entry,Path(d),e.read_exact)
+            placeholders={r['slot'] for r in rows if r['special']}
+            if placeholders & (set(pictures)|{x['slot'] for x in selections}|({'R3Q2'} if movie else set())):raise ValueError('Enable editing for selected special media before export')
+            src=Path(d)/'template.qx';dst=Path(d)/'export.qx';settings=Path(d)/'settings.json';shutil.copyfile(p,src);settings.write_text(json.dumps({'rows':rows,'pictures':pictures,'selections':selections,'movie':movie}),encoding='utf-8')
             del data
             summary=json.loads(run_worker('sheet-export-56c3',src,dst,settings,font or '').splitlines()[-1])
             summary['warnings']=summary['warnings'][:12]

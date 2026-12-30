@@ -58,15 +58,17 @@ def validate(data,body_bytes):
         for v in a.values():
             if not isinstance(v,list) or len(v)>3 or any(not isinstance(x,dict) or any(not string(t,8000) for t in x.values()) for x in v):raise ValueError('Invalid research ideas')
     media=data['media'];seen=set();music=0;total=0
-    if not isinstance(media,list) or len(media)>41:raise ValueError('Invalid media inventory')
+    if not isinstance(media,list) or len(media)>50:raise ValueError('Invalid media inventory')
     for a in media:
         if not isinstance(a,dict) or set(a)!={'slot','kind','size','name','type','info'}:raise ValueError('Invalid media record')
         slot,kind,size=a['slot'],a['kind'],a['size']
-        if not isinstance(slot,str) or slot not in MEDIA_SLOTS or kind not in ('picture','music','roulette') or (kind=='roulette' and slot not in wm.ROULETTE_SLOTS) or (slot,kind) in seen or type(size) is not int or not 0<size<=(32*MIB if kind in ('music','roulette') else 10*MIB):raise ValueError('Invalid draft media size or position')
+        if not isinstance(slot,str) or (slot not in MEDIA_SLOTS and not (slot=='R4Q6' and kind in ('music','roulette')) and not (slot in wm.SPECIAL_MUSIC and kind=='music') and not (slot in wm.SPECIAL_PICTURES and kind=='picture') and not (slot=='R3Q2' and kind=='movie')) or kind not in ('picture','music','roulette','movie') or (kind=='movie' and slot!='R3Q2') or (kind=='roulette' and slot not in wm.ROULETTE_SLOTS and slot!='R4Q6') or (slot,kind) in seen or type(size) is not int or not 0<size<=(32*MIB if kind in ('music','roulette') else wm.MAX_MOVIE if kind=='movie' else 10*MIB):raise ValueError('Invalid draft media size or position')
         if not string(a['name'],500) or not isinstance(a['info'],dict) or any(not string(v,8000) for v in a['info'].values()):raise ValueError('Invalid media metadata')
         if kind in ('music','roulette'):
             if a['type'] not in ('','audio/mpeg','audio/mp3','application/octet-stream') or size<4096:raise ValueError('Invalid draft MP3')
             music+=size
+        elif kind=='movie':
+            if a['type']!='video/mp4' or size<4096:raise ValueError('Invalid draft MP4')
         elif a['type'] not in ('image/png','image/jpeg','image/webp'):raise ValueError('Invalid draft image')
         seen.add((slot,kind));total+=size
     if music>wm.MAX_MUSIC or total!=body_bytes:raise ValueError('Invalid draft media length')

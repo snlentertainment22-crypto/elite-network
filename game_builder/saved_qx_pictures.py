@@ -2,7 +2,7 @@ import argparse, copy, hashlib, math, shutil, struct, sys
 from pathlib import Path
 from io import BytesIO
 from PIL import Image, ImageOps, PngImagePlugin
-from . import sheet_qx_font as f, saved_qx_growth as growth
+from . import sheet_qx_font as f, saved_qx_growth as growth, weekly_media as wm
 SPECIAL={'R3Q2','R3Q4','R4Q2','R4Q5','R4Q6'}
 SLOTS=[f'R{r}Q{q}' for r in range(1,5) for q in range(1,7) if f'R{r}Q{q}' not in SPECIAL]
 KEYS=['SlideItem+m_'+k for k in ('left','top','width','height')]
@@ -32,7 +32,7 @@ def embed(src, selections):
     import tempfile
     src=Path(src)
     out=src.with_name(src.name+".picture-work")
-    if set(selections)-set(SLOTS):raise ValueError("Unsupported reference picture slot")
+    if set(selections)-set(SLOTS)-set(wm.SPECIAL_PICTURES):raise ValueError("Unsupported picture slot")
     if src.resolve()==out.resolve() or out.exists():raise ValueError('Choose a new disposable output')
     engine=f.qx_engine;before_sha=growth.sha(src);before=growth.inventory(src,engine);expected=dict(before)
     raw,p,slides=f.parse(src);groups=f.groups(p,slides);growth.require(len(slides)==60,"Unexpected slide count")
@@ -51,6 +51,21 @@ def embed(src, selections):
         if len(hits)!=1 or before[hits[0]][1]<4096:raise ValueError(slot+': unsupported stream')
         targets[slot]=(s,o,name,fp[1],hits[0])
     if list(targets)!=SLOTS:raise ValueError('Missing slots')
+    # Only selected special pictures: leave all unselected master assets alone.
+    # Keep the original bounding box and effect settings; fit the new image
+    # proportionally into a transparent canvas matching the existing box.
+    for slot,name in wm.SPECIAL_PICTURES.items():
+        if slot not in selections:continue
+        s=groups[slot][-1];c=p.resolve(s['Slide+m_slideItems'])
+        objs=[p.resolve(x) for x in p.resolve(c['_items'])[:c['_size']]]
+        pics=[o for o in objs if o.get('_class')=='IQLib.Picture' and o.get('m_imageProxy') and p.resolve(p.resolve(o['m_imageProxy'])['m_id'])==name]
+        if len(pics)!=1:raise ValueError(slot+': special picture mapping mismatch')
+        o=pics[0];proxy=p.resolve(o['m_imageProxy']);fp=proxy['_fingerPrint']
+        if p.resolve(proxy.get('m_sharedId')) is not None or sum(name in (p.resolve(a.get('m_id')),p.resolve(a.get('m_sharedId'))) for a in proxies)!=1:raise ValueError(slot+': shared special image')
+        if fp[0]!='ref' or len(p.resolve(fp))!=32 or sum(i==fp[1] for _,_,i in p.ref_spans)!=1:raise ValueError(slot+': shared special fingerprint')
+        hits=[k for k,v in before.items() if v[0]==name]
+        if len(hits)!=1 or before[hits[0]][1]<4096:raise ValueError(slot+': unsupported special picture stream')
+        targets[slot]=(s,o,name,fp[1],hits[0])
     buf=bytearray(raw);graph=copy.deepcopy(p.ob); payloads={}
     for i,(slot,(s,o,name,fp,k)) in enumerate(targets.items()):
         im=Image.new('RGBA',(64,64))
@@ -59,8 +74,12 @@ def embed(src, selections):
                 if incoming.width*incoming.height>25000000:raise ValueError(slot+': image too large')
                 im=ImageOps.exif_transpose(incoming).convert('RGBA')
         im.thumbnail((1000,1000))
+        if slot in wm.SPECIAL_PICTURES:
+            w,h=rect(o)[2:];scale=min(1,1000/w,1000/h);w,h=max(1,round(w*scale)),max(1,round(h*scale))
+            im.thumbnail((w,h),Image.Resampling.LANCZOS)
+            canvas=Image.new('RGBA',(w,h));canvas.alpha_composite(im,((w-im.width)//2,(h-im.height)//2));im=canvas
         payload=png(im);digest=hashlib.sha256(payload).digest();a,b=p.array_spans[fp];growth.require(b-a==32,'Invalid fingerprint span');buf[a:b]=digest;graph[fp]=digest
-        geometry=fit(s,p,im.size)
+        geometry=rect(o) if slot in wm.SPECIAL_PICTURES else fit(s,p,im.size)
         for key,value in zip(KEYS,geometry):
             a,b,t=p.fields[o['_id'],key];growth.require(t==8 and b-a==4,'Invalid geometry span');struct.pack_into('<i',buf,a,value);graph[o['_id']][key]=value
         payloads[name]=payload;expected[k]=(name,len(payload),digest.hex());print(slot,'SKIP' if slot not in selections else im.size,'->',geometry,flush=True)
@@ -137,7 +156,7 @@ def refresh(path):
 
 def stage_sheet(values, folder):
     import base64
-    if not isinstance(values,dict) or set(values)-set(SLOTS):raise ValueError('Invalid picture slots')
+    if not isinstance(values,dict) or set(values)-set(SLOTS)-set(wm.SPECIAL_PICTURES):raise ValueError('Invalid picture slots')
     result={};total=0
     for slot,encoded in values.items():
         if not isinstance(encoded,str) or len(encoded)>14*1024**2:raise ValueError('Invalid picture size')

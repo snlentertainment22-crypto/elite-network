@@ -139,7 +139,7 @@ def export_master(src, dst, rows):
 
 MANUAL = ["All weekly songs, movie clips and question/reference pictures must be replaced or checked in QuizXpress; master media remains.", "Custom layouts and individual font overrides are not transferred.", "Review ordinary notes for duplicate template instructions and finish Final Wager factual notes manually.", "Verify gameplay, scoring and keypad Final Wager before hosting."]
 
-def build_saved(source, output, rows, font, selections=(), pictures=None):
+def build_saved(source, output, rows, font, selections=(), pictures=None, movie=None):
     from . import sheet_qx_export as e, sheet_qx_font as f, saved_qx_pictures as pic
     rows=e.clean_rows(rows)
     if sha(Path(source))!=MASTER_SHA256:raise ValueError('Use the verified 56C3 master')
@@ -149,18 +149,24 @@ def build_saved(source, output, rows, font, selections=(), pictures=None):
             placeholder=f.qx_engine.SPECIAL_SLOT_PLACEHOLDERS[row['slot']]
             answers=placeholder['answers'];row.update(category=placeholder['category'],question=placeholder['question'],answers=answers+['']*(6-len(answers)),correct_index=0,correct=answers[0],special=False)
     export_master(source,output,working)
-    e.verify_export(output,rows)
+    e.verify_export(output,rows,preserve_order=True)
     count,flags=f.apply(output,rows,Path(font)) if font else (0,[])
-    e.verify_export(output,rows)
+    e.verify_export(output,rows,preserve_order=True)
     from . import saved_qx_media as media
     done=media.embed(output,selections)
+    if movie and any(r['slot']=='R3Q2' and r['special'] for r in rows):raise ValueError('Enable R3Q2 editing before movie export')
+    movie_done=media.embed_movie(output,movie)
     selected=pic.embed(output,pictures or {})
     count_pictures,skipped=pic.refresh(output)
-    e.verify_export(output,rows)
+    e.verify_export(output,rows,preserve_order=True)
     manual=list(MANUAL)
     manual[0]='Reference pictures embedded: '+str(count_pictures)+'; skipped: '+str(skipped)+'. Matching editor thumbnails generated. Finish media questions and check timer music in QuizXpress.'
     if done:manual.append('Saved timer MP3s embedded: '+', '.join(done)+'. Check playback and clip timing.')
-    return {'font_changes':count,'font_enabled':bool(font),'warning_count':len(flags),'warnings':flags,'manual':manual,'embedded_mp3_slots':done,'embedded_picture_slots':selected,'picture_count':count_pictures,'picture_skips':skipped}
+    special_pics=[slot for slot in ('R3Q4','R4Q5') if slot in selected]
+    if special_pics:manual.append('Special question pictures embedded: '+', '.join(special_pics)+'. Check effects and layout in Studio; cached special thumbnails may be stale.')
+    manual.append('R3Q2 MP4 embedded. Check playback and refresh cached movie preview in Studio if needed.' if movie_done else 'R3Q2 movie clip still requires replacement in Studio.')
+    manual.append('Verify remaining master media, including any unselected special question asset.')
+    return {'font_changes':count,'font_enabled':bool(font),'warning_count':len(flags),'warnings':flags,'manual':manual,'embedded_mp3_slots':done,'embedded_movie_slot':'R3Q2' if movie_done else None,'embedded_picture_slots':selected,'picture_count':count_pictures,'picture_skips':skipped}
 
 def local_test():
     from . import hosted_review as review, sheet_qx_export as e, sheet_qx_font as f
