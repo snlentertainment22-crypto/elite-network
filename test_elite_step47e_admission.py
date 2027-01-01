@@ -1,6 +1,7 @@
 """Behavioral gate/handler tests with the actual engine's join/identity methods.
 Does not start the production scheduler or exercise a physical browser."""
 import ast
+import hashlib
 import secrets
 import threading
 import time
@@ -25,9 +26,10 @@ class AdmissionTests(unittest.TestCase):
     def setUp(self):
         self.access=GameAccessLifecycle(); self.gate=PlayerAdmissionGate(self.access)
         self.b=self.access.blitz.select('blitz|event'); self.m=self.access.mini.select('mini|standalone|1')
-        cls=extract_class('GameEngine',{'join_team','_authorized_team_locked'},dict(time=time,secrets=secrets))
+        cls=extract_class('GameEngine',{'join_team','_authorized_team_locked','_player_action_window_locked'},dict(time=time,secrets=secrets,hashlib=hashlib))
         self.engine=cls(); e=self.engine
         e.lock=threading.RLock(); e.teams={}; e.server_session_id='session'; e.next_team_number=1
+        e.current_question_index=0; e.screen='question'; e.timer_running=True; e.timer_started_monotonic=123.0
         e._next_eligible_question_index_locked=lambda:0; e._record_real_interaction_locked=lambda team:None; e._touch=lambda:None
         self.data={'team_name':'Team A','client_id':'client-A'}
     def join(self,code=None,kind=None,**kw):
@@ -107,8 +109,17 @@ class AdmissionTests(unittest.TestCase):
         status,data=h.do_POST();self.assertEqual(status,200);self.assertTrue(data['ok'])
         self.engine.submit_answer=lambda *args,**kw:{'choice_index':0,'correct':True}
         h._elite_locked_answer_receipt=lambda v:{'choice_index':v['choice_index']}
-        h.path='/api/answer'; h._read_json_body=lambda:{**self.cred(data['team']),'choice_index':0}
+        h.path='/api/answer'; old_window=self.engine._player_action_window_locked()
+        h._read_json_body=lambda:{**self.cred(data['team']),'choice_index':0}
+        self.assertEqual(h.do_POST()[0],409)
+        h._read_json_body=lambda:{**self.cred(data['team']),'choice_index':0,'player_action_window':old_window}
         self.assertEqual(h.do_POST(),(200,{'ok':True,'response':{'choice_index':0}}))
+        self.engine.current_question_index+=1
+        self.assertEqual(h.do_POST()[0],409)
+        self.engine.current_question_index-=1; self.engine.timer_started_monotonic+=1
+        self.assertEqual(h.do_POST()[0],409)
+        h._read_json_body=lambda:{**self.cred(data['team']),'choice_index':0,'player_action_window':self.engine._player_action_window_locked()}
+        self.assertEqual(h.do_POST()[0],200)
         self.access.blitz.select(None);self.assertEqual(h.do_POST()[0],403)
         h._elite_device_mode=lambda:False;h.path='/api/join';h._read_json_body=lambda:{'team_name':'Local','client_id':'local'}
         self.assertEqual(h.do_POST()[0],200)

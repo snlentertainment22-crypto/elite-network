@@ -113,4 +113,85 @@ class IntegrationTests(unittest.TestCase):
         self.assertIsNone(fake.player_access.mini.current())
         self.assertIsNotNone(fake.player_access.blitz.current())
 
+
+class ScheduledHandoffTests(unittest.TestCase):
+    """Exercise the actual scheduler at the sub-second start boundary."""
+    def setUp(self):
+        import hashlib
+        import json
+        import tempfile
+        import threading
+        import time
+        from datetime import datetime, timedelta, timezone
+        from zoneinfo import ZoneInfo
+        from elite_player_admission import PlayerAdmissionGate
+        from test_elite_step47e_admission import AdmissionTests
+
+        root = Path(__file__).resolve().parent
+        tree = ast.parse((root / 'main.py').read_bytes())
+        names = {'NetworkScheduler', '_standalone_mini_slots_for_day', 'next_standalone_mini'}
+        nodes = [n for n in tree.body if (
+            isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name in names
+        ) or (isinstance(n, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id in {'STANDALONE_MINI_TYPES', 'STANDALONE_MINI_TITLES'}
+            for t in n.targets))]
+        ns = dict(datetime=datetime, timedelta=timedelta, timezone=timezone,
+                  ZoneInfo=ZoneInfo, threading=threading, time=time, Path=Path,
+                  json=json, hashlib=hashlib, BASE_DIR=root)
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'scheduler', 'exec'), ns)
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        schedule = Path(temp.name) / 'schedule.json'
+        schedule.write_text(json.dumps({'timezone':'America/Chicago',
+            'events':[{'id':'regular','kind':'elite_blitz','start':'18:00','end':'19:00'}],
+            'channel':{'lead_in_enabled':True}}))
+        self.scheduler = ns['NetworkScheduler'](schedule)
+        self.start = datetime.fromisoformat(START)
+        self.delta = timedelta
+        self.fixture = AdmissionTests(); self.fixture.setUp()
+        self.engine = self.fixture.engine
+        self.access = GameAccessLifecycle()
+        self.gate = PlayerAdmissionGate(self.access)
+
+    def snapshot(self, seconds_before):
+        now = self.start - self.delta(seconds=seconds_before)
+        self.scheduler._now_locked = lambda: now
+        return self.scheduler.get_snapshot()
+
+    def test_lead_in_admission_survives_final_fractional_second(self):
+        self.access.sync(self.snapshot(400), None, 'mini|lead-in|' + INSTANCE)
+        b, m = self.access.blitz.current(), self.access.mini.current()
+        team = self.gate.join(self.engine, dict(team_name='Warmup', client_id='warmup',
+                                              access_game='mini', access_code=m.code))
+        session = self.engine.server_session_id
+        self.access.sync(self.snapshot(2), None, None)
+        for seconds in (0.999, 0.5, 0.001):
+            base = self.snapshot(seconds)
+            self.assertEqual(base['next_event']['seconds_until'], 0)
+            self.assertEqual(base['lead_in_phase'], 'teams_ready')
+            self.access.sync(base, None, None)
+            self.assertIs(self.access.blitz.current(), b)
+            self.assertTrue(self.access.blitz.allows(session, team['id']))
+        base = self.snapshot(0)
+        self.assertEqual(base['program']['kind'], 'elite_blitz')
+        self.access.sync(base, INSTANCE, None)
+        self.assertIs(self.access.blitz.current(), b)
+        self.assertEqual(self.gate.status(session, team['id'], False), 'admitted')
+        self.gate.require(self.engine, self.fixture.cred(team), '/api/answer', False)
+
+    def test_blitz_signup_and_unrelated_arcade_remain_separate(self):
+        self.access.sync(self.snapshot(500), None, 'mini|run|unrelated')
+        b, m = self.access.blitz.current(), self.access.mini.current()
+        team = self.gate.join(self.engine, dict(team_name='Trivia', client_id='trivia',
+                                              access_game='blitz', access_code=b.code))
+        arcade = self.gate.join(self.engine, dict(team_name='Arcade', client_id='arcade',
+                                                access_game='mini', access_code=m.code))
+        self.access.sync(self.snapshot(0.5), None, None)
+        self.access.sync(self.snapshot(0), INSTANCE, None)
+        session = self.engine.server_session_id
+        self.assertTrue(self.access.blitz.allows(session, team['id']))
+        self.assertFalse(self.access.blitz.allows(session, arcade['id']))
+        self.assertIsNone(self.access.mini.current())
+        self.access.close()
+        self.assertFalse(self.access.blitz.allows(session, team['id']))
+
 if __name__ == "__main__": unittest.main(verbosity=2)

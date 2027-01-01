@@ -459,7 +459,10 @@ class NetworkScheduler:
                     )
                 )
 
-                if 0 < seconds_until <= join_before:
+                # _next_event_locked only returns future events, but its
+                # integer countdown can reach zero before the actual start.
+                # Keep the lead-in admission alive across that final fraction.
+                if 0 <= seconds_until <= join_before:
                     lead_in_next_event = dict(next_event)
 
                     if seconds_until > mini_start:
@@ -4118,6 +4121,19 @@ class GameEngine:
             for rank, team in enumerate(teams_sorted, start=1)
         ]
 
+    def _player_action_window_locked(self):
+        """Bind a submitted choice to one timer window, not just a team/session.
+
+        Other teams answering changes the public revision; the window remains
+        stable until the current timer/question/phase changes.
+        """
+        if (not self.timer_running or self.timer_started_monotonic is None
+                or self.screen not in ("wager", "question")):
+            return None
+        material = repr((self.server_session_id, self.current_question_index,
+                         self.screen, self.timer_started_monotonic))
+        return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
     def get_public_state(self, team_id=None, device_token=None, server_session_id=None):
         with self.lock:
             self._expire_timer_if_needed_locked()
@@ -4192,6 +4208,7 @@ class GameEngine:
                 "speed_bonus_winners": speed_bonus_winners,
                 "speed_bonus_remaining": round(speed_bonus_remaining, 2),
                 "player_can_rename": not self.game_started,
+                "player_action_window": self._player_action_window_locked() if team else None,
                 "timer_running": self.timer_running,
                 "timer_phase": self.timer_phase,
                 "timer_remaining": round(remaining, 2),
@@ -7085,7 +7102,19 @@ overlay.innerHTML=`<div class="networkShell"><div class="channelClock">${esc(n.n
                     with ENGINE.lock:
                         NETWORK_CONTROL.player_admission.require(
                             ENGINE, payload, parsed.path, NETWORK_CONTROL.mini_game.active)
-                response = self._elite_player_action(parsed, payload)
+                        if parsed.path in ("/api/answer", "/api/wager", "/api/final"):
+                            expected = ENGINE._player_action_window_locked()
+                            supplied = payload.get("player_action_window")
+                            if not expected or not isinstance(supplied, str) or supplied != expected:
+                                raise AdmissionDenied("That question or wager has changed. Wait for the current screen.", 409)
+                            # Validate and submit under the same engine RLock.
+                            response = self._elite_player_action(parsed, payload)
+                        else:
+                            response = None
+                else:
+                    response = None
+                if response is None:
+                    response = self._elite_player_action(parsed, payload)
             return self._send_json(*response)
         except AdmissionDenied as exc:
             return self._send_json({"ok": False, "error": str(exc)}, exc.status)

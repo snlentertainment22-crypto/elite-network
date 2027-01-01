@@ -168,6 +168,7 @@ body[data-elite-mini-waiting] #gameCard > .timerrow {
 </div>
 <div class="wrap">
   <div class="brand">AUTO ELITE</div>
+  <div id="playerConnection" role="status" aria-live="polite" class="message" style="min-height:0;padding:0 0 12px;color:#ffd85a" hidden></div>
   <div id="joinCard" class="card">
     <label for="teamName">Team name</label>
     <input id="teamName" maxlength="40" autocomplete="off" placeholder="Enter team name">
@@ -239,6 +240,65 @@ let serverSessionId=localStorage.getItem('autoEliteServerSessionId')||'';
 let clientId=localStorage.getItem('autoEliteClientId')||'';
 if(!clientId){clientId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():`player-${Date.now()}-${Math.random().toString(36).slice(2)}`;localStorage.setItem('autoEliteClientId',clientId);}
 let busy=false,editingTeamName=false,playerCanRename=true,identityEpoch=0,joinInProgress=false;
+// Patch A: adapt Self-Host/Windows connection readiness and single-flight polling.
+let connectionReady=false, connectionEpoch=0, pollController=null, pollTimer=null;
+let actionPending=false, lastStateAt=0, actionWindow=null;
+const connectionNotice=document.getElementById('playerConnection');
+function lockPlayerConnection(message){
+ connectionReady=false; actionWindow=null; eliteMiniClock.active=false;
+ joinCard.inert=true; gameCard.inert=true; joinBtn.disabled=true;
+ connectionNotice.textContent=message; connectionNotice.hidden=false;
+}
+function restorePlayerConnection(){
+ connectionReady=true; lastStateAt=Date.now();
+ joinCard.inert=false; gameCard.inert=false; joinBtn.disabled=false;
+ connectionNotice.hidden=true; connectionNotice.textContent='';
+}
+function schedulePlayerPoll(delay=playerPollDelay){
+ clearTimeout(pollTimer);
+ if(!actionPending&&!joinInProgress&&!busy&&!document.hidden)pollTimer=setTimeout(pollOnce,delay);
+}
+function invalidatePlayerPoll(){
+ connectionEpoch++;clearTimeout(pollTimer);
+ if(pollController){pollController.abort();pollController=null;}
+}
+function playerConnectionChanged(){
+ invalidatePlayerPoll();
+ lockPlayerConnection(navigator.onLine===false?'CONNECTION LOST — Your team identity is saved on this phone.':'RECONNECTING — Restoring game state…');
+ schedulePlayerPoll(navigator.onLine===false?1000:0);
+}
+function playerCanAct(){
+ if(!connectionReady||actionPending||document.hidden||navigator.onLine===false)return false;
+ // A sleeping browser can resume without an online event. Never use a stale screen.
+ if(Date.now()-lastStateAt>Math.max(8000,playerPollDelay+7000)){playerConnectionChanged();return false;}
+ return true;
+}
+async function playerRequest(url,options={},controller=new AbortController()){
+ const timeout=setTimeout(()=>controller.abort(),7000);
+ try{
+  const res=await fetch(url,{...options,signal:controller.signal});
+  const data=await res.json();
+  if(!res.ok||!data.ok)throw Error(data.error||'Request failed.');
+  return data;
+ }finally{clearTimeout(timeout);}
+}
+async function playerPost(url,options){
+ if(!playerCanAct())throw Error('Reconnecting — please wait for the game to refresh.');
+ const windowToken=actionWindow;
+ if(['/api/answer','/api/wager','/api/final'].includes(url)&&ELITE_PLAYER_CODE_UI){
+  if(!windowToken){playerConnectionChanged();throw Error('Wait for the current question to refresh.');}
+  const payload=JSON.parse(options.body);payload.player_action_window=windowToken;
+  options={...options,body:JSON.stringify(payload)};
+ }
+ actionPending=true;invalidatePlayerPoll();lockPlayerConnection('Checking game state…');
+ try{return await playerRequest(url,options);}
+ finally{
+  actionPending=false;
+  // Never replay an uncertain POST. Each caller polls in its finally block,
+  // after saving any returned join credential.
+ }
+}
+
 // Elite mini-games: use one server-owned deadline, not independent poll snapshots.
 // performance.now() makes this immune to differing TV/phone system clocks.
 const eliteMiniClock={active:false,deadlineMs:0,serverAtResponseMs:0,responsePerfMs:0,phase:''};
@@ -355,10 +415,11 @@ function showJoin(msg=null){joinCard.classList.remove('hidden');gameCard.classLi
 function showGame(){joinCard.classList.add('hidden');gameCard.classList.remove('hidden');}
 
 joinBtn.addEventListener('click',async()=>{
+  if(!playerCanAct()||joinInProgress||busy)return;
   const name=teamNameInput.value.trim();if(!name){joinMessage.textContent='Enter a team name.';return;}
   const accessCode=ELITE_PLAYER_CODE_UI&&!editingTeamName?normalizeEliteAccessCode(eliteAccessCode.value):'';
   if(ELITE_PLAYER_CODE_UI&&!editingTeamName&&!accessCode){joinMessage.textContent='Enter the 8-character game code shown on the TV, or scan its QR code.';eliteAccessCode.focus();return;}
-  joinBtn.disabled=true;joinInProgress=true;let joinSucceeded=false;
+  joinBtn.disabled=true;joinInProgress=true;
   try{
     const endpoint=editingTeamName?'/api/team-name':'/api/join';
     const payload=editingTeamName?{team_id:teamId,team_name:name,device_token:deviceToken,server_session_id:serverSessionId}:{team_name:name,client_id:clientId};
@@ -367,40 +428,39 @@ joinBtn.addEventListener('click',async()=>{
      if(elitePendingAccess.code===accessCode&&elitePendingAccess.game)payload.access_game=elitePendingAccess.game;
      if(teamId&&deviceToken&&serverSessionId){payload.team_id=teamId;payload.device_token=deviceToken;payload.server_session_id=serverSessionId;}
     }
-    const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});
-    const data=await res.json();if(!data.ok)throw new Error(data.error||(editingTeamName?'Could not change team name.':'Could not join.'));
+    const data=await playerPost(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});if(!data.ok)throw new Error(data.error||(editingTeamName?'Could not change team name.':'Could not join.'));
     teamId=data.team.id;joinedTeamName=data.team.name;identityEpoch+=1;if(data.team.device_token)deviceToken=data.team.device_token;if(data.server_session_id)serverSessionId=data.server_session_id;
     localStorage.setItem('autoEliteTeamId',teamId);localStorage.setItem('autoEliteTeamName',joinedTeamName);localStorage.setItem('autoEliteDeviceToken',deviceToken);localStorage.setItem('autoEliteServerSessionId',serverSessionId);
     if(!editingTeamName&&ELITE_PLAYER_CODE_UI){clearElitePendingAccess();eliteAccessCode.value='';eliteAccessJoinRequested=false;}
-    editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');joinMessage.textContent='';showGame();joinSucceeded=true;
-  }catch(e){joinMessage.textContent=e.message;}finally{joinInProgress=false;joinBtn.disabled=false;if(joinSucceeded)pollOnce();}
+    editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');joinMessage.textContent='';showGame();
+  }catch(e){joinMessage.textContent=e.message;}finally{joinInProgress=false;joinBtn.disabled=!connectionReady;pollOnce();}
 });
 changeTeamBtn.addEventListener('click',()=>{if(!teamId||!playerCanRename)return;editingTeamName=true;teamNameInput.value=joinedTeamName;joinBtn.textContent='SAVE TEAM NAME';cancelTeamEditBtn.classList.remove('hidden');showJoin('Change the name below. Team number and score will stay the same.');teamNameInput.focus();teamNameInput.select();});
 cancelTeamEditBtn.addEventListener('click',()=>{editingTeamName=false;joinBtn.textContent='JOIN GAME';cancelTeamEditBtn.classList.add('hidden');joinMessage.textContent='';teamNameInput.value=joinedTeamName;showGame();});
 
 async function submitStillPlaying(){
-  if(busy||!teamId)return;
+  if(busy||!teamId||!playerCanAct())return;
   busy=true;stillPlayingBtn.disabled=true;
   try{
-    const res=await fetch('/api/still-playing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team_id:teamId,device_token:deviceToken,server_session_id:serverSessionId}),cache:'no-store'});
-    const data=await res.json();if(!data.ok)throw new Error(data.error||'Could not reactivate team.');
+    const data=await playerPost('/api/still-playing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team_id:teamId,device_token:deviceToken,server_session_id:serverSessionId}),cache:'no-store'});
+    if(!data.ok)throw new Error(data.error||'Could not reactivate team.');
   }catch(e){document.getElementById('message').textContent=e.message;}
   finally{busy=false;stillPlayingBtn.disabled=false;pollOnce();}
 }
 stillPlayingBtn.addEventListener('click',submitStillPlaying);
 
 async function submitAnswer(index){
-  if(busy||!teamId)return;busy=true;const message=document.getElementById('message');
-  try{const res=await fetch('/api/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team_id:teamId,choice_index:index,device_token:deviceToken,server_session_id:serverSessionId}),cache:'no-store'});const data=await res.json();if(!data.ok)throw new Error(data.error||'Answer not accepted.');message.textContent='Answer locked in.';}catch(e){message.textContent=e.message;}finally{busy=false;pollOnce();}
+  if(busy||!teamId||!playerCanAct())return;busy=true;const message=document.getElementById('message');
+  try{const data=await playerPost('/api/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team_id:teamId,choice_index:index,device_token:deviceToken,server_session_id:serverSessionId}),cache:'no-store'});if(!data.ok)throw new Error(data.error||'Answer not accepted.');message.textContent='Answer locked in.';}catch(e){message.textContent=e.message;}finally{busy=false;pollOnce();}
 }
 async function submitMiniAnswer(index){
-  if(busy||!teamId)return;
+  if(busy||!teamId||!playerCanAct())return;
 
   busy=true;
   const message=document.getElementById('message');
 
   try{
-    const res=await fetch('/api/mini-answer',{
+    const data=await playerPost('/api/mini-answer',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
@@ -412,8 +472,6 @@ async function submitMiniAnswer(index){
       }),
       cache:'no-store'
     });
-
-    const data=await res.json();
 
     if(!data.ok){
       throw new Error(
@@ -443,19 +501,18 @@ function phoneBrainWarpBoard(tiles){
 }
 
 async function submitGibberishGuess(){
-  if(busy||!teamId)return;
+  if(busy||!teamId||!playerCanAct())return;
   const field=document.getElementById('gibTypedAnswer');
   const guess=(field?.value||'').trim();
   if(!guess){gibFeedback='Type a guess first!';document.getElementById('message').textContent=gibFeedback;return;}
   busy=true;
   gibDraft=guess;
   try{
-    const res=await fetch('/api/mini-answer',{
+    const data=await playerPost('/api/mini-answer',{
       method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
       body:JSON.stringify({team_id:teamId,answer_text:guess,question_index:miniQuestionIndex,
         device_token:deviceToken,server_session_id:serverSessionId})
     });
-    const data=await res.json();
     if(!data.ok)throw new Error(data.error||'Guess not accepted.');
     if(data.response?.correct){
       gibFeedback=`CORRECT! +${Number(data.response.points||0)} points!`;
@@ -478,14 +535,14 @@ async function sendSkeeControl(action){
 
   if(
     busy||
-    !teamId
+    !teamId||!playerCanAct()
   ){
     return;
   }
 
   try{
 
-    const res=await fetch(
+    const data=await playerRequest(
       '/api/skee-control',
       {
         method:'POST',
@@ -505,9 +562,6 @@ async function sendSkeeControl(action){
         cache:'no-store'
       }
     );
-
-    const data=
-      await res.json();
 
     if(!data.ok){
       throw new Error(
@@ -555,17 +609,17 @@ function releaseSkeeCharge(event){
 
 
 async function submitWager(percent){
-  if(busy||!teamId)return;busy=true;const message=document.getElementById('message');
-  try{const res=await fetch('/api/wager',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team_id:teamId,percent,device_token:deviceToken,server_session_id:serverSessionId}),cache:'no-store'});const data=await res.json();if(!data.ok)throw new Error(data.error||'Wager not accepted.');message.textContent=`${percent}% wager locked in.`;}catch(e){message.textContent=e.message;}finally{busy=false;pollOnce();}
+  if(busy||!teamId||!playerCanAct())return;busy=true;const message=document.getElementById('message');
+  try{const data=await playerPost('/api/wager',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team_id:teamId,percent,device_token:deviceToken,server_session_id:serverSessionId}),cache:'no-store'});if(!data.ok)throw new Error(data.error||'Wager not accepted.');message.textContent=`${percent}% wager locked in.`;}catch(e){message.textContent=e.message;}finally{busy=false;pollOnce();}
 }
 async function submitFinal(decision){
-  if(busy||!teamId)return;
+  if(busy||!teamId||!playerCanAct())return;
   const input=document.getElementById('finalAnswerInput');
   if(input)finalDraft=input.value;
   busy=true;const message=document.getElementById('message');
   try{
-    const res=await fetch('/api/final',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team_id:teamId,decision,answer_text:finalDraft,device_token:deviceToken,server_session_id:serverSessionId}),cache:'no-store'});
-    const data=await res.json();if(!data.ok)throw new Error(data.error||'Final Wager not accepted.');
+    const data=await playerPost('/api/final',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team_id:teamId,decision,answer_text:finalDraft,device_token:deviceToken,server_session_id:serverSessionId}),cache:'no-store'});
+    if(!data.ok)throw new Error(data.error||'Final Wager not accepted.');
     message.textContent=decision==='all_in'?'ALL IN locked.':'SAVE MY POINTS locked.';
   }catch(e){message.textContent=e.message;}finally{busy=false;pollOnce();}
 }
@@ -940,7 +994,7 @@ function render(state){
       content.innerHTML=`<div class="big" style="margin:14px 0">${phase==='question'?'GO!':'WAIT...'}</div>
         <div class="reactionLamps">${lamps}</div>
         <button class="answer reactionTap" ${canTap?'':'disabled'} onclick="submitMiniAnswer(0)">
-          ${miniResponse?'TAP SAVED':phase==='question'?'TAP NOW!':'WAIT FOR GREEN'}
+          ${miniResponse?'TAP SAVED':phase==='question'?'TAP HERE!':'WAIT FOR GREEN'}
         </button>`;
       message.textContent=miniResponse
         ?`LIGHT ${light} LOCKED — ${Number(miniResponse.reaction_seconds||0).toFixed(3)} SEC`
@@ -1230,22 +1284,37 @@ function render(state){
 }
 
 async function pollOnce(){
-  if(joinInProgress)return;const requestEpoch=identityEpoch,requestTeamId=teamId,requestDeviceToken=deviceToken,requestServerSessionId=serverSessionId;
+  clearTimeout(pollTimer);
+  if(joinInProgress||busy||actionPending||pollController||document.hidden)return;
+  if(navigator.onLine===false){lockPlayerConnection('CONNECTION LOST — Your team identity is saved on this phone.');schedulePlayerPoll(1000);return;}
+  const epoch=connectionEpoch,controller=new AbortController();pollController=controller;
+  const requestEpoch=identityEpoch,requestTeamId=teamId,requestDeviceToken=deviceToken,requestServerSessionId=serverSessionId;
   try{
     const query=requestTeamId?`?team_id=${encodeURIComponent(requestTeamId)}&device_token=${encodeURIComponent(requestDeviceToken)}&server_session_id=${encodeURIComponent(requestServerSessionId)}`:'';
     const sentPerf=performance.now();
-    const res=await fetch(`/api/state${query}`,{cache:'no-store'}),data=await res.json();
+    const data=await playerRequest(`/api/state${query}`,{cache:'no-store'},controller);
     const receivedPerf=performance.now();
-    if(!data.ok)return;
-    if(data.state.app_build&&data.state.app_build!==PAGE_BUILD){const u=new URL(location.href);u.searchParams.set('build',data.state.app_build);u.searchParams.set('_reload',Date.now());location.replace(u.toString());return;}
+    if(epoch!==connectionEpoch||document.hidden||navigator.onLine===false)return;
     if(requestEpoch!==identityEpoch||requestTeamId!==teamId||requestDeviceToken!==deviceToken||requestServerSessionId!==serverSessionId)return;
-    const liveSessionId=data.state.server_session_id||'';if(requestServerSessionId&&liveSessionId&&requestServerSessionId!==liveSessionId){clearSavedTeamIdentity(liveSessionId);showJoin(ELITE_PLAYER_CODE_UI?'Join the current game using its TV code.':'This phone needs to join the current local game.');return;}
-    playerPollDelay=computePlayerPollDelay(data.state);
-    syncEliteMiniClock(data.state,sentPerf,receivedPerf);
-    applyEliteMiniPhoneTheme(data.state);
-    render(data.state);
+    const state=data.state;
+    if(!state||typeof state.server_session_id!=='string'||!state.server_session_id||!Object.prototype.hasOwnProperty.call(state,'team'))throw Error('Incomplete game state.');
+    if(state.app_build&&state.app_build!==PAGE_BUILD){lockPlayerConnection('Updating player screen…');const u=new URL(location.href);u.searchParams.set('build',state.app_build);u.searchParams.set('_reload',Date.now());location.replace(u.toString());return;}
+    const liveSessionId=state.server_session_id;
+    playerPollDelay=computePlayerPollDelay(state);
+    if(requestServerSessionId&&liveSessionId&&requestServerSessionId!==liveSessionId){
+      clearSavedTeamIdentity(liveSessionId);showJoin(ELITE_PLAYER_CODE_UI?'Join the current game using its TV code.':'This phone needs to join the current local game.');restorePlayerConnection();return;
+    }
+    syncEliteMiniClock(state,sentPerf,receivedPerf);
+    applyEliteMiniPhoneTheme(state);
+    render(state);
+    actionWindow=state.player_action_window||null;
     updateEliteMiniPhoneClock();
-  }catch(e){const target=teamId?document.getElementById('message'):joinMessage;target.textContent='Reconnecting to local Auto Elite server…';}
+    restorePlayerConnection();
+  }catch(e){if(epoch===connectionEpoch){lockPlayerConnection('CONNECTION LOST — Reconnecting automatically…');}}
+  finally{
+    if(pollController===controller)pollController=null;
+    if(epoch===connectionEpoch)schedulePlayerPoll(connectionReady?playerPollDelay:1000);
+  }
 }
 // Answers still POST instantly. These are only read-only state refreshes.
 // Keep registration responsive near a scheduled start and gameplay.
@@ -1313,8 +1382,12 @@ function computePlayerPollDelay(s){
  }
  return Math.max(1000,delay);
 }
-async function poll(){await pollOnce();setTimeout(poll,playerPollDelay);}
-showJoin(teamId?'Checking this phone team…':'');poll();
+window.addEventListener('offline',playerConnectionChanged);
+window.addEventListener('online',playerConnectionChanged);
+window.addEventListener('pageshow',event=>{if(event.persisted)playerConnectionChanged();});
+document.addEventListener('visibilitychange',playerConnectionChanged);
+showJoin(teamId?'Checking this phone team…':'');
+lockPlayerConnection('Connecting — Checking game state…');pollOnce();
 </script>
 </body>
 </html>
